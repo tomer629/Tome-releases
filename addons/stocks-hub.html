@@ -5,7 +5,7 @@
 {
   "id": "stocks-hub",
   "name": "Investing",
-  "version": "0.8",
+  "version": "0.9",
   "api": 1,
   "description": "Personal investing dashboard: stocks, ETFs, funds and hand-entered accounts, with full exposure, thesis health and exit planning.",
   "icon": "\u003csvg viewBox=\"0 0 48 48\">\u003cpath d=\"M6 34l10-10 8 7 14-17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003cpath d=\"M30 14h8v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003cline x1=\"6\" y1=\"41\" x2=\"42\" y2=\"41\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\u003c/svg>"
@@ -915,6 +915,17 @@
 .ma-import textarea { width: 100%; min-height: 96px; font-family: var(--mono); font-size: calc(12px * var(--fs)); resize: vertical; }
 .modal-foot .ma-del { margin-right: auto; color: var(--late); }
 
+/* 0.9: amounts line up across cards. alignAmounts() sets each column's width in characters (monospace digits). */
+.pc-val { min-width: calc(var(--pc-vw, 0) * 1ch); }
+.pc-g, .pc-d { display: inline-block; text-align: right; min-width: calc(max(var(--pc-gw, 0), var(--pc-dw, 0)) * 1ch); }
+.pc-gp, .pc-dt { display: inline-block; text-align: right; margin-left: 1ch; min-width: calc((var(--pc-gpw, 0)) * 1ch); }
+.pc-dt { color: var(--muted); }
+.like-guess { color: var(--soon); }
+.mini-table td.held { color: var(--muted); font-size: calc(11.5px * var(--fs)); line-height: 1.3; min-width: 10ch; }
+.across-table th, .across-table td.num { white-space: nowrap; }
+.across-table td:first-child { line-height: 1.3; }
+.mini-table tr.via-row td:not(.held) { color: var(--muted); }
+
 </style>
 </head>
 <body>
@@ -954,7 +965,7 @@
 
 <script>
 (function () {
-const ADDON = {"version":"0.8","changes":[{"version":"0.8","date":"2026-12-04","lines":["Needs Tome 1.51 or newer to update from here; older Tome just shows the version.","Settings shows the version and checks for updates by itself when it opens. When one is ready, Update to (version) shows what's new in it, then updates. Tome copies your data first and only switches over if the new version opens cleanly. Thomas asked for this 2026-12-04.","When Tome knows of a newer version, a small notice under the top bar offers to update now or later."]},{"version":"0.7","date":"2026-11-26","lines":["Needs Tome 1.47.0 or newer for the settings button in the top bar; older Tome keeps it in the add-on.","Stocks Hub is now called Investing. Your positions, notes and settings carry over.","Amounts show in whole dollars. Per-share prices and average cost keep their cents.","The stock list is wider with shorter cards, so more fit on the screen.","Direct or Full exposure above the list: Full exposure shows each stock once, with everything you hold of it, across your accounts and inside your ETFs and funds.","Add an account by hand, like a 401(k) at another provider: click + Account at the end of the account list. Type in each fund, or paste a list. Copy instructions for AI makes an AI chat turn your statement into that list.","A fund can look like a common ETF (a stand-in, like VOO for an S&P 500 fund) or have its holdings pasted, so it counts in Full exposure and look-through.","Save the plan website and a link for any fund. Funds not updated in 90 days are highlighted and a reminder shows at the top (change the days in Settings, Limits and reminders).","With Tome 1.47 the settings button sits at the top right of Tome's bar, beside the lightbulb."]},{"version":"0.6","date":"2026-11-26","lines":["Settings, For AI: the main button is now called Make changes to this add-on, the same name every add-on uses."]}],"spec":"# Investing\n\nNamed Stocks Hub until 0.7 (2026-11-26). Add-on id `stocks-hub` (never changes). Kept in a private repo (tomer629/Tome-Addons) with its source split into files under `stocks-hub/src/` and built into the single installed file. Working in a chat without the repo: describe changes, or return the whole updated file with a higher version (0.x) and the same id; Thomas has it merged into the source.\n\nA personal dashboard for stocks, ETFs, funds and net worth, fed by a positions CSV exported from the brokerage, plus accounts entered by hand. Built to match the brokerage's All accounts total to the cent, while keeping internet calls few (it also runs on a work PC).\n\nDecisions and ideas: `BACKLOG.md`. Versions: `CHANGES.md`. Needs Tome 1.39+ to sync between PCs, 1.40+ to update by itself, 1.47+ for its settings gear in Tome's bar (tome.onSettings; older Tome shows the gear in the add-on). Amounts show in whole dollars (fmtMoney); per-share prices and average cost keep cents (fmtPrice).\n\n## Views (pills in Tome's bar, with an in-page fallback)\n\n| View | What it shows |\n|---|---|\n| Positions | Individual stocks: two-line cards in a wide list (value, gain or loss, weight and status, account, today; right-click for more), a Direct / Full exposure switch (Full: one card per ticker with every account plus what ETFs and funds hold, settings.exposure), detail on the right: price chart, across-accounts card, thesis checklist, exit strategy, decision log, trim and target planner, earnings and news, research links |\n| ETFs | ETFs and funds, overlap between them and look-through holdings |\n| Overview | Value over time, allocation donuts, today's movers, tax-loss candidates, total net worth with manual assets |\n| Watchlist | Stocks being watched |\n| Closed | Closed positions and lessons |\n| Options | Open options from the last import |\n\nSettings window, five tabs: Prices and calls (keys, refresh, call limit), Display, Limits and reminders, Backup and links, For AI (Make changes to this add-on, Copy description, Copy code). Also What's new, and in the footer the version with an update check that runs when Settings opens (tome.update, Tome 1.51+); Update to x.y opens a window with its notes. A notice under the bar when Tome knows of a newer version.\n\n## Getting data in\n\n- Drop or choose the CSV anywhere on the page. Re-imports update shares, cost and price and keep notes; positions missing from the import are offered to move to Closed.\n- Prices: the CSV's own prices, then optional refreshes from free quote services with the person's own keys (or a custom quote address), within a daily call limit. Auto refresh every few hours, market hours only by default.\n- A reminder bar when there's been no import for a week (adjustable), or else when hand-entered funds are out of date.\n- Hand-entered accounts (+ Account at the end of the account pills; right-click one to edit or delete): a window with the account name, type, plan website and a table of funds (name, ticker or ID, stand-in ETF, shares, price, value, cost, updated, link). Import list takes a CSV (`Type,Account,Fund,Ticker,StandIn,Shares,Price,Value,Cost,Link,AsOf,Symbol,Weight`; holding rows give a fund's top holdings); Copy instructions for AI copies how to make that CSV from a statement. Funds are never quoted from the internet; one not updated in settings.manualStaleDays (90) is amber, twice that red.\n\n## Saved data (tome.data)\n\nOne object, `version: 1`:\n\n```\npositions[]      { id, ticker, name, account, shares, avgCost, currentPrice, sector, tags[], isEtf, expenseRatio,\n                   thesis[{ id, text, checked }], exitStrategy, decisionLog[{ id, date, note }], lastReviewed,\n                   manualStatus, netOptionPremium, ... }\n                 hand-entered funds also: manual: true, standIn, link, updatedAt (YYYY-MM-DD); ticker is M_\u003cNAME> when it has none\nsettings.manualAccounts { \u003caccount name>: { link } }   hand-entered accounts (settings sync, so no Tome change)\netfCache[\"M:\u003cTICKER or NAME>\"]  holdings pasted for a hand-entered fund\nwatchlist[], closed[]\nmanualAssets[]   { id, name, category, value, owed, updatedAt, notes }\nsnapshots[]      { date, total, invested, cash, options, manual, byAccount, prices }   value over time, one per day\ncashByAccount, openOptionsByAccount, openOptions[], accountKinds, lastImport, etfCache, lastQuoteRefresh\napi              { day, finnhub, av }   call counter (per PC)\ncache            { chart, news, earn }  saved charts and news (per PC)\nremindSnooze\nsettings         keys, refresh and limits, weightBase, fontSize, netWorthInBar, researchLinks[]\n```\n\nSync (Tome's js/sync-stocks.js) merges each position, watchlist item, closed trade and manual asset field by field; the call counter, auto refresh settings, saved charts and news, and the reminder snooze stay on each PC. A new field in a list record syncs by itself; a new top-level field needs a Tome change.\n\n## Kit calls used\n\ntome.data, tome.bar, tome.menu, tome.toast, tome.open, tome.copy, tome.download, tome.preview (no calls in a preview), tome.about (this file, sent by the build), tome.code and tome.aiPack (For AI, Tome 1.43+).\n\n## Source\n\n`src/js/` in load order: 00-core (state, helpers, numbers), 10-api (quotes and call budget), 20-import (CSV), 30-charts, 35-shell (views and bar), 40-positions, 41-etfs, 42-overview, 43-lists (watchlist, closed, options), 50-modals, 55-whatsnew, 56-update (updates from Settings), 60-settings, 90-init.\n"};
+const ADDON = {"version":"0.9","changes":[{"version":"0.9","date":"2026-12-04","lines":["401(k) funds from your import can now count toward each stock. Right-click one on the ETFs tab, Looks like, and pick an ETF that holds about the same (VOO for an S&P 500 fund). Investing suggests one from the fund's name, shown as \"looks like VOO?\" until you confirm it, then gets its holdings.","Share classes of one company count together: GOOG and GOOGL show as one company in Full exposure, look-through and each stock's accounts. The same for BRK.B and BRK.A.","Each stock's accounts table has a Held as column: Shares for what you own, or the fund and its weight, with an estimated share count.","The amounts on the stock list line up from card to card: value, gain, percent and today each in their own column."]},{"version":"0.8","date":"2026-12-04","lines":["Needs Tome 1.51 or newer to update from here; older Tome just shows the version.","Settings shows the version and checks for updates by itself when it opens. When one is ready, Update to (version) shows what's new in it, then updates. Tome copies your data first and only switches over if the new version opens cleanly. Thomas asked for this 2026-12-04.","When Tome knows of a newer version, a small notice under the top bar offers to update now or later."]},{"version":"0.7","date":"2026-11-26","lines":["Needs Tome 1.47.0 or newer for the settings button in the top bar; older Tome keeps it in the add-on.","Stocks Hub is now called Investing. Your positions, notes and settings carry over.","Amounts show in whole dollars. Per-share prices and average cost keep their cents.","The stock list is wider with shorter cards, so more fit on the screen.","Direct or Full exposure above the list: Full exposure shows each stock once, with everything you hold of it, across your accounts and inside your ETFs and funds.","Add an account by hand, like a 401(k) at another provider: click + Account at the end of the account list. Type in each fund, or paste a list. Copy instructions for AI makes an AI chat turn your statement into that list.","A fund can look like a common ETF (a stand-in, like VOO for an S&P 500 fund) or have its holdings pasted, so it counts in Full exposure and look-through.","Save the plan website and a link for any fund. Funds not updated in 90 days are highlighted and a reminder shows at the top (change the days in Settings, Limits and reminders).","With Tome 1.47 the settings button sits at the top right of Tome's bar, beside the lightbulb."]}],"spec":"# Investing\n\nNamed Stocks Hub until 0.7 (2026-11-26). Add-on id `stocks-hub` (never changes). Kept in a private repo (tomer629/Tome-Addons) with its source split into files under `stocks-hub/src/` and built into the single installed file. Working in a chat without the repo: describe changes, or return the whole updated file with a higher version (0.x) and the same id; Thomas has it merged into the source.\n\nA personal dashboard for stocks, ETFs, funds and net worth, fed by a positions CSV exported from the brokerage, plus accounts entered by hand. Built to match the brokerage's All accounts total to the cent, while keeping internet calls few (it also runs on a work PC).\n\nDecisions and ideas: `BACKLOG.md`. Versions: `CHANGES.md`. Needs Tome 1.39+ to sync between PCs, 1.40+ to update by itself, 1.47+ for its settings gear in Tome's bar (tome.onSettings; older Tome shows the gear in the add-on). Amounts show in whole dollars (fmtMoney); per-share prices and average cost keep cents (fmtPrice).\n\n## Views (pills in Tome's bar, with an in-page fallback)\n\n| View | What it shows |\n|---|---|\n| Positions | Individual stocks: two-line cards in a wide list (value, gain or loss, weight and status, account, today; right-click for more), a Direct / Full exposure switch (Full: one card per company (share classes like GOOG and GOOGL count together, coKey) with every account plus what ETFs and funds hold, settings.exposure), detail on the right: price chart, across-accounts card (Account, Held as, Shares, Avg cost, Value, P&L: direct shares of any share class, and each fund holding the company with its weight and an estimated share count), thesis checklist, exit strategy, decision log, trim and target planner, earnings and news, research links |\n| ETFs | ETFs and funds, overlap between them and look-through holdings. Funds with no ticker to look up (401(k) funds known by a CUSIP, hand-entered funds) get holdings from a stand-in ETF (position field standIn; right-click, Looks like; a guess from the name shows as \"looks like VOO?\" until confirmed; standInNone marks \"no stand-in\") or pasted holdings |\n| Overview | Value over time, allocation donuts, today's movers, tax-loss candidates, total net worth with manual assets |\n| Watchlist | Stocks being watched |\n| Closed | Closed positions and lessons |\n| Options | Open options from the last import |\n\nSettings window, five tabs: Prices and calls (keys, refresh, call limit), Display, Limits and reminders, Backup and links, For AI (Make changes to this add-on, Copy description, Copy code). Also What's new, and in the footer the version with an update check that runs when Settings opens (tome.update, Tome 1.51+); Update to x.y opens a window with its notes. A notice under the bar when Tome knows of a newer version.\n\n## Getting data in\n\n- Drop or choose the CSV anywhere on the page. Re-imports update shares, cost and price and keep notes; positions missing from the import are offered to move to Closed.\n- Prices: the CSV's own prices, then optional refreshes from free quote services with the person's own keys (or a custom quote address), within a daily call limit. Auto refresh every few hours, market hours only by default.\n- A reminder bar when there's been no import for a week (adjustable), or else when hand-entered funds are out of date.\n- Hand-entered accounts (+ Account at the end of the account pills; right-click one to edit or delete): a window with the account name, type, plan website and a table of funds (name, ticker or ID, stand-in ETF, shares, price, value, cost, updated, link). Import list takes a CSV (`Type,Account,Fund,Ticker,StandIn,Shares,Price,Value,Cost,Link,AsOf,Symbol,Weight`; holding rows give a fund's top holdings); Copy instructions for AI copies how to make that CSV from a statement. Funds are never quoted from the internet; one not updated in settings.manualStaleDays (90) is amber, twice that red.\n\n## Saved data (tome.data)\n\nOne object, `version: 1`:\n\n```\npositions[]      { id, ticker, name, account, shares, avgCost, currentPrice, sector, tags[], isEtf, expenseRatio,\n                   thesis[{ id, text, checked }], exitStrategy, decisionLog[{ id, date, note }], lastReviewed,\n                   manualStatus, netOptionPremium, ... }\n                 hand-entered funds also: manual: true, standIn, link, updatedAt (YYYY-MM-DD); ticker is M_\u003cNAME> when it has none\nsettings.manualAccounts { \u003caccount name>: { link } }   hand-entered accounts (settings sync, so no Tome change)\netfCache[\"M:\u003cTICKER or NAME>\"]  holdings pasted for a hand-entered fund\nwatchlist[], closed[]\nmanualAssets[]   { id, name, category, value, owed, updatedAt, notes }\nsnapshots[]      { date, total, invested, cash, options, manual, byAccount, prices }   value over time, one per day\ncashByAccount, openOptionsByAccount, openOptions[], accountKinds, lastImport, etfCache, lastQuoteRefresh\napi              { day, finnhub, av }   call counter (per PC)\ncache            { chart, news, earn }  saved charts and news (per PC)\nremindSnooze\nsettings         keys, refresh and limits, weightBase, fontSize, netWorthInBar, researchLinks[]\n```\n\nSync (Tome's js/sync-stocks.js) merges each position, watchlist item, closed trade and manual asset field by field; the call counter, auto refresh settings, saved charts and news, and the reminder snooze stay on each PC. A new field in a list record syncs by itself; a new top-level field needs a Tome change.\n\n## Kit calls used\n\ntome.data, tome.bar, tome.menu, tome.toast, tome.open, tome.copy, tome.download, tome.preview (no calls in a preview), tome.about (this file, sent by the build), tome.code and tome.aiPack (For AI, Tome 1.43+).\n\n## Source\n\n`src/js/` in load order: 00-core (state, helpers, numbers), 10-api (quotes and call budget), 20-import (CSV), 30-charts, 35-shell (views and bar), 40-positions, 41-etfs, 42-overview, 43-lists (watchlist, closed, options), 50-modals, 55-whatsnew, 56-update (updates from Settings), 60-settings, 90-init.\n"};
 if (typeof tome !== 'undefined' && tome && typeof tome.about === 'function' && ADDON.spec) tome.about(ADDON.spec);
 /* ---- 00-core.js ---- */
 /* Core: state, helpers, and the numbers every view uses. */
@@ -1265,15 +1276,61 @@ function holdingsFor(f) {
   const pick = k => k && c[k] && Array.isArray(c[k].holdings) && c[k].holdings.length ? c[k].holdings : null;
   return pick(f.standIn && String(f.standIn).toUpperCase()) || pick(manualKey(f)) || pick(f.ticker) || [];
 }
-/* Everything you hold of one ticker in the accounts shown: directly, and through each ETF or fund. */
+/* 0.9: share classes of one company count together (GOOG and GOOGL, BRK.A and BRK.B). coKey is the company key. */
+const CLASS_OF = { GOOGL: 'GOOG', BRKA: 'BRKB', FOXA: 'FOX', NWSA: 'NWS', BFA: 'BFB', UAA: 'UA', LENB: 'LEN', HEIA: 'HEI' };
+const CLASS_LABEL = { GOOG: 'GOOG/GOOGL', BRKB: 'BRK.B/BRK.A', FOX: 'FOX/FOXA', NWS: 'NWS/NWSA', BFB: 'BF.B/BF.A', UA: 'UA/UAA', LEN: 'LEN/LEN.B', HEI: 'HEI/HEI.A' };
+function plainSym(sym) { return String(sym || '').toUpperCase().replace(/[.\-\/ ]/g, ''); }
+function coKey(sym) { const s = plainSym(sym); return CLASS_OF[s] || s; }
+function coLabel(sym) { const k = coKey(sym); return CLASS_LABEL[k] || String(sym || '').toUpperCase(); }
+/* How a fund is named in lists: its ticker, or its name when it has no real ticker (401(k) funds, hand-entered funds). */
+function fundLabel(f) { return f.manual || isCusip(f.ticker) || !f.ticker ? (f.name || f.ticker || 'Fund') : f.ticker; }
+
+/* 0.9: a stand-in ETF guessed from a fund's name, for funds with no holdings and no stand-in yet (401(k) funds known
+   only by a CUSIP, hand-entered funds). Only a suggestion: it counts once the person confirms it. */
+const STANDIN_RULES = [
+  [/EMERGING/, 'VWO'],
+  [/\bEX[ -]?U\.?S\b|ACWI EX|WORLD EX|\bINTL\b|INTERNATIONAL|DEVELOPED/, 'VXUS'],
+  [/S\s*&\s*P\s*500|\bS\s?P\s?500\b|\b500 INDEX\b/, 'VOO'],
+  [/EXTENDED|COMPLETION|\bEXT MKT\b/, 'VXF'],
+  [/TOTAL (US |U\.S\. )?(STOCK |STK )?(MARKET|MKT)|TOTAL STK/, 'VTI'],
+  [/NASDAQ|\bQQQ\b/, 'QQQ'],
+  [/MID ?CAP/, 'VO'],
+  [/SMALL ?CAP|RUSSELL 2000/, 'VB'],
+  [/LARGE ?CAP GROWTH|1000 GROWTH/, 'VUG'],
+  [/LARGE ?CAP VALUE|1000 VALUE/, 'VTV'],
+  [/\bREIT\b|REAL ESTATE/, 'VNQ'],
+  [/ACWI|ALL COUNTRY|GLOBAL EQ/, 'VT'],
+  [/AGGREGATE|\bBOND\b|\bAGG\b|FIXED INC/, 'BND']
+];
+function needsStandIn(f) { return !!f && f.isEtf && (f.manual || isCusip(f.ticker) || !f.ticker); }
+function guessStandIn(f) {
+  if (!needsStandIn(f) || f.standIn || f.standInNone || holdingsFor(f).length) return '';
+  const n = String(f.name || '').toUpperCase();
+  const hit = STANDIN_RULES.find(r => r[0].test(n));
+  return hit ? hit[1] : '';
+}
+/* Set (or clear) a fund's stand-in, then get its holdings when there are none yet and a key is set. */
+async function setStandIn(f, sym) {
+  const s = String(sym || '').trim().toUpperCase();
+  f.standIn = s;
+  f.standInNone = s ? false : true;
+  await saveState();
+  render();
+  if (!s) { toast('No stand-in for ' + fundLabel(f)); return; }
+  if (holdingsFor({ standIn: s }).length) { toast(fundLabel(f) + ' now counts like ' + s); return; }
+  if ((hasTome && tome.preview) || !state.settings.alphaVantageKey) { toast(fundLabel(f) + ' looks like ' + s + '. Get its holdings with an Alpha Vantage key in Settings, or paste them'); return; }
+  if (await fetchAlphaVantageEtf(s)) render();
+}
+
+/* Everything you hold of one company in the accounts shown: directly, and through each ETF or fund. */
 function exposureOf(ticker) {
-  const T = String(ticker || '').toUpperCase();
-  const mine = getFilteredPositions().filter(p => !p.isEtf && p.ticker === T);
+  const T = coKey(ticker);
+  const mine = getFilteredPositions().filter(p => !p.isEtf && coKey(p.ticker) === T);
   const direct = mine.reduce((s, p) => s + posValue(p), 0);
   const via = [];
   getFilteredPositions({ onlyEtfs: true }).forEach(f => {
-    const h = holdingsFor(f).find(x => String(x.symbol).toUpperCase() === T);
-    if (h && num(h.weight) > 0) via.push({ label: f.manual ? (f.name || f.ticker) : f.ticker, val: posValue(f) * num(h.weight) / 100 });
+    const w = holdingsFor(f).filter(x => coKey(x.symbol) === T).reduce((s, x) => s + num(x.weight), 0);
+    if (w > 0) via.push({ label: fundLabel(f), val: posValue(f) * w / 100 });
   });
   via.sort((a, b) => b.val - a.val);
   return { direct, via, total: direct + via.reduce((s, v) => s + v.val, 0), accounts: new Set(mine.map(p => p.account)).size };
@@ -1519,7 +1576,7 @@ async function fetchAlphaVantageEtf(ticker) {
   }
 }
 async function refreshAllEtfHoldings(etfs) {
-  const unique = Array.from(new Set(etfs.map(e => e.manual ? e.standIn : e.ticker))).filter(t => t && !isCusip(t) && !/^M_/.test(t));   // 0.7: a hand-entered fund's stand-in
+  const unique = Array.from(new Set(etfs.map(e => e.standIn || (e.manual ? '' : e.ticker)))).filter(t => t && !isCusip(t) && !/^M_/.test(t));   // 0.7: a hand-entered fund's stand-in
   if (!unique.length) return;
   if (!state.settings.alphaVantageKey) { toast('Add a free Alpha Vantage key in Settings to get ETF holdings'); return; }
   const left = AV_DAILY_FREE - apiDay().av;
@@ -2020,12 +2077,23 @@ function posCardHtml(p, totals, opts) {
     <span class="pc-tk">${opts.check ? `<input type="checkbox" ${opts.excluded ? '' : 'checked'} title="Include in the what-if preview" />` : ''}${esc(dispTicker(p))}</span>
     <span class="pc-name" title="${esc(p.name || '')}">${esc(p.name || '')}</span>
     <span class="pc-val" title="${opts.exposure ? 'Direct plus what your funds hold' : 'Current value'}">${fmtMoney(val)}</span>
-    <span class="pc-pnl ${cls(pnl)}" title="Gain or loss against your cost of ${fmtMoney(posCost(p))}">${p.manual && !posCost(p) ? '' : fmtSigned(pnl) + ' (' + fmtPct(pct, true) + ')'}</span>
+    <span class="pc-pnl ${cls(pnl)}" title="Gain or loss against your cost of ${fmtMoney(posCost(p))}">${p.manual && !posCost(p) ? '' : `<span class="pc-g">${fmtSigned(pnl)}</span><span class="pc-gp">(${fmtPct(pct, true)})</span>`}</span>
     <span class="pc-wt" title="Share of ${state.settings.weightBase === 'total' ? 'the total including cash' : 'what you have invested'}">${opts.check ? '' : `<i class="pc-dot ${st}" title="${st}"></i>`}${opts.excluded ? 'Excluded' : wt.toFixed(1) + '%'}</span>
     <span class="pc-acct">${where}</span>
-    <span class="pc-day ${day != null ? cls(day) : 'sub'}">${day != null ? fmtSigned(day) + ' today' : ''}${stale ? ' ' + stale : ''}</span>
+    <span class="pc-day ${day != null ? cls(day) : 'sub'}">${day != null ? `<span class="pc-d">${fmtSigned(day)}</span><span class="pc-dt">today</span>` : ''}${stale ? ' ' + stale : ''}</span>
     ${viaLine}
     <div class="pc-bar"><div class="weight-fill ${fill}" style="width:${Math.min(100, wt * 4)}%"></div></div>`;
+}
+
+/* 0.9: the amounts on every card line up: each money column is as wide as its widest entry in the list (monospace,
+   so a character count is exact; no layout reads). */
+function alignAmounts(listEl) {
+  const w = { vw: '.pc-val', gw: '.pc-g', gpw: '.pc-gp', dw: '.pc-d' };
+  Object.entries(w).forEach(([k, sel]) => {
+    let n = 0;
+    listEl.querySelectorAll(sel).forEach(e => { n = Math.max(n, e.textContent.trim().length); });
+    listEl.style.setProperty('--pc-' + k, n);
+  });
 }
 
 function matchesSearch(p) {
@@ -2043,11 +2111,11 @@ function renderPositionsView(ws) {
   let rows = filtered.map(p => ({ p, exposure: null }));
   if (full) {
     const seen = new Map();
-    filtered.forEach(p => { if (!seen.has(p.ticker)) seen.set(p.ticker, p); });
+    filtered.forEach(p => { if (!seen.has(coKey(p.ticker))) seen.set(coKey(p.ticker), p); });   // 0.9: one card per company
     rows = Array.from(seen.values()).map(p => ({ p, exposure: exposureOf(p.ticker) })).sort((a, b) => b.exposure.total - a.exposure.total);
   }
-  if (!rows.some(r => r.p.id === ui.selectedId || (full && livePos({ id: ui.selectedId }).ticker === r.p.ticker))) ui.selectedId = rows.length ? rows[0].p.id : null;
-  const selTicker = (state.positions.find(x => x.id === ui.selectedId) || {}).ticker;
+  if (!rows.some(r => r.p.id === ui.selectedId || (full && coKey(livePos({ id: ui.selectedId }).ticker) === coKey(r.p.ticker)))) ui.selectedId = rows.length ? rows[0].p.id : null;
+  const selTicker = coKey((state.positions.find(x => x.id === ui.selectedId) || {}).ticker);
 
   const left = document.createElement('div');
   left.className = 'pane-left';
@@ -2074,7 +2142,7 @@ function renderPositionsView(ws) {
   } else {
     rows.forEach(({ p, exposure }) => {
       const card = document.createElement('div');
-      const selected = p.id === ui.selectedId || (full && p.ticker === selTicker);
+      const selected = p.id === ui.selectedId || (full && coKey(p.ticker) === selTicker);
       card.className = 'pos-card compact' + (selected ? ' selected' : '');
       card.dataset.id = p.id;
       card.innerHTML = posCardHtml(p, totals, { exposure });
@@ -2082,6 +2150,7 @@ function renderPositionsView(ws) {
       card.oncontextmenu = ev => openPositionContextMenu(ev, p);
       listEl.appendChild(card);
     });
+    alignAmounts(listEl);
   }
 
   const right = document.createElement('div');
@@ -2235,29 +2304,44 @@ async function loadChart(p) {
 }
 
 // ---------- Across accounts and through ETFs ----------
+/* 0.9: every way you hold this company, one line each, with a Held as column: shares you own (any share class), or a
+   fund and its weight, with an estimated share count from this stock's price. */
 function acrossCard(p, totals) {
   const card = document.createElement('div');
   card.className = 'panel-card';
-  const same = state.positions.filter(x => x.ticker === p.ticker);
+  const K = coKey(p.ticker), price = posPrice(p);
+  const same = state.positions.filter(x => !x.isEtf && coKey(x.ticker) === K);
   const shares = same.reduce((s, x) => s + num(x.shares), 0);
   const value = same.reduce((s, x) => s + posValue(x), 0);
   const cost = same.reduce((s, x) => s + posCost(x), 0);
   const via = [];
-  state.positions.filter(x => x.isEtf).forEach(e => {
-    const h = holdingsFor(e).find(h => String(h.symbol).toUpperCase() === p.ticker);
-    if (h) via.push({ etf: e.manual ? (e.name || e.ticker) : e.ticker, account: e.account, val: posValue(e) * num(h.weight) / 100, w: num(h.weight) });
+  state.positions.filter(x => x.isEtf).forEach(f => {
+    const hs = holdingsFor(f).filter(h => coKey(h.symbol) === K);
+    const w = hs.reduce((s, h) => s + num(h.weight), 0);
+    if (w > 0) {
+      const val = posValue(f) * w / 100;
+      via.push({ fund: fundLabel(f), account: f.account, val, w, est: price ? val / price : 0, cls: hs.length > 1 || plainSym(hs[0].symbol) !== plainSym(p.ticker) ? hs.map(h => h.symbol) : [] });
+    }
   });
+  via.sort((a, b) => b.val - a.val);
   const viaVal = via.reduce((s, x) => s + x.val, 0);
+  const estShares = via.reduce((s, x) => s + x.est, 0);
   const all = allTotals();
+  const heldDirect = x => 'Shares' + (x.ticker !== p.ticker ? ' (' + esc(x.ticker) + ')' : '');
+  const rows = same.length + via.length;
+  // Funds that would count here once confirmed (a guessed stand-in) or once their stand-in has holdings.
+  const waiting = state.positions.filter(f => f.isEtf && !holdingsFor(f).length && (guessStandIn(f) || f.standIn));
+  const note = waiting.length ? '. ' + waiting.length + ' fund' + (waiting.length === 1 ? '' : 's') + ' (like ' + esc(fundLabel(waiting[0])) + ') could count here: right-click ' + (waiting.length === 1 ? 'it' : 'them') + ' on the ETFs tab, Looks like'
+    : via.length ? '' : '. Funds count here once they have holdings (ETFs tab)';
   card.innerHTML = `
-    <div class="panel-head"><h4 class="panel-title">${esc(p.ticker)} across your accounts</h4><span class="sub" style="font-size:calc(11.5px * var(--fs));">All accounts</span></div>
-    <table class="mini-table">
-      <tr><th>Account</th><th class="num">Shares</th><th class="num">Avg cost</th><th class="num">Value</th><th class="num">P&amp;L</th></tr>
-      ${same.map(x => `<tr class="click" data-id="${x.id}"><td>${esc(shortAcct(x.account))}</td><td class="num">${fmtShares(x.shares)}</td><td class="num">${fmtPrice(x.avgCost)}</td><td class="num">${fmtMoney(posValue(x))}</td><td class="num ${cls(posPnl(x))}">${fmtSigned(posPnl(x), true)}</td></tr>`).join('')}
-      ${same.length > 1 ? `<tr><td><b>Combined</b></td><td class="num"><b>${fmtShares(shares)}</b></td><td class="num" title="Blended cost per share">${shares ? fmtPrice(cost / shares) : '-'}</td><td class="num"><b>${fmtMoney(value)}</b></td><td class="num ${cls(value - cost)}">${fmtSigned(value - cost, true)}</td></tr>` : ''}
-      ${via.map(v => `<tr><td class="sub">Through ${esc(v.etf)} (${esc(shortAcct(v.account))}, ${v.w.toFixed(1)}%)</td><td></td><td></td><td class="num">${fmtMoney(v.val)}</td><td></td></tr>`).join('')}
+    <div class="panel-head"><h4 class="panel-title">${esc(coLabel(p.ticker))} across your accounts</h4><span class="sub" style="font-size:calc(11.5px * var(--fs));">All accounts</span></div>
+    <table class="mini-table across-table">
+      <tr><th>Account</th><th>Held as</th><th class="num">Shares</th><th class="num">Avg cost</th><th class="num">Value</th><th class="num">P&amp;L</th></tr>
+      ${same.map(x => `<tr class="click" data-id="${x.id}"><td>${esc(shortAcct(x.account))}</td><td class="held">${heldDirect(x)}</td><td class="num">${fmtShares(x.shares)}</td><td class="num">${fmtPrice(x.avgCost)}</td><td class="num">${fmtMoney(posValue(x))}</td><td class="num ${cls(posPnl(x))}">${fmtSigned(posPnl(x), true)}</td></tr>`).join('')}
+      ${via.map(v => `<tr class="via-row" title="${esc(v.fund)} holds ${v.w.toFixed(2)}% ${esc(v.cls.length ? v.cls.join(' + ') : coLabel(p.ticker))}. Shares are estimated from today's price"><td>${esc(shortAcct(v.account))}</td><td class="held">${esc(v.fund)} ${v.w.toFixed(1)}%</td><td class="num">${v.est ? '~' + fmtShares(Number(v.est.toFixed(2))) : ''}</td><td class="num">-</td><td class="num">${fmtMoney(v.val)}</td><td class="num"></td></tr>`).join('')}
+      ${rows > 1 ? `<tr><td><b>Total</b></td><td></td><td class="num"><b>${via.length && estShares ? '~' : ''}${fmtShares(Number((shares + estShares).toFixed(2)))}</b></td><td class="num" title="Blended cost per share you own directly">${shares ? fmtPrice(cost / shares) : '-'}</td><td class="num"><b>${fmtMoney(value + viaVal)}</b></td><td class="num ${cls(value - cost)}" title="Gain on the shares you own directly">${same.length ? fmtSigned(value - cost, true) : ''}</td></tr>` : ''}
     </table>
-    <div class="note-line">Total exposure ${fmtMoney(value + viaVal)}, ${all.invested ? ((value + viaVal) / all.invested * 100).toFixed(1) : '0'}% of everything you have invested${via.length ? '' : '. ETF look-through appears once your ETFs have holdings (ETFs tab)'}.</div>`;
+    <div class="note-line">Total exposure ${fmtMoney(value + viaVal)}, ${all.invested ? ((value + viaVal) / all.invested * 100).toFixed(1) : '0'}% of everything you have invested${note}.</div>`;
   card.querySelectorAll('tr[data-id]').forEach(tr => { tr.onclick = () => { ui.selectedId = tr.dataset.id; if (ui.account !== 'ALL') ui.account = 'ALL'; render(); }; });
   return card;
 }
@@ -2468,9 +2552,12 @@ function renderEtfsView(ws) {
       const cache = state.etfCache[p.ticker] || {};
       const er = p.expenseRatio != null && p.expenseRatio !== '' ? Number(p.expenseRatio) : (cache.expenseRatio != null ? Number(cache.expenseRatio) : null);
       const holdingsCount = holdingsFor(p).length;
+      const guess = guessStandIn(p);   // 0.9: imported 401(k) funds get a stand-in too
+      const like = p.standIn ? ' &middot; looks like ' + esc(p.standIn)
+        : guess ? ` &middot; <span class="like-guess" title="Right-click to confirm or change">looks like ${esc(guess)}?</span>` : '';
       const info = p.manual
-        ? 'Entered by hand' + (p.standIn ? ' &middot; looks like ' + esc(p.standIn) : '') + ' &middot; ' + (holdingsCount ? holdingsCount + ' holdings' : 'No holdings yet')
-        : (er != null ? er.toFixed(2) + '% fee' : 'No fee set') + ' &middot; ' + (holdingsCount ? holdingsCount + ' holdings' : 'No holdings yet');
+        ? 'Entered by hand' + like + ' &middot; ' + (holdingsCount ? holdingsCount + ' holdings' : 'No holdings yet')
+        : (er != null ? er.toFixed(2) + '% fee' : 'No fee set') + like + ' &middot; ' + (holdingsCount ? holdingsCount + ' holdings' : 'No holdings yet');
 
       const card = document.createElement('div');
       card.className = 'pos-card compact' + (excluded ? ' muted-card' : '');
@@ -2486,6 +2573,7 @@ function renderEtfsView(ws) {
       card.oncontextmenu = (ev) => openPositionContextMenu(ev, p);
       listEl.appendChild(card);
     });
+    alignAmounts(listEl);
   }
 
   // Right Pane: Overlap Matrix + True Look-Through Exposure
@@ -2579,8 +2667,8 @@ function renderEtfsView(ws) {
 
   const ltMap = new Map(); // symbol -> { directVal, etfVal, via: Set }
   const addExp = (sym, directV, etfV, viaTicker) => {
-    const k = sym.toUpperCase();
-    if (!ltMap.has(k)) ltMap.set(k, { symbol: k, directVal: 0, etfVal: 0, via: new Set() });
+    const k = coKey(sym);   // 0.9: share classes count together
+    if (!ltMap.has(k)) ltMap.set(k, { symbol: coLabel(sym), directVal: 0, etfVal: 0, via: new Set() });
     const rec = ltMap.get(k);
     rec.directVal += directV;
     rec.etfVal += etfV;
@@ -2594,7 +2682,7 @@ function renderEtfsView(ws) {
     const v = posValue(p);
     holdingsFor(p).forEach(h => {   // 0.7: stand-ins and pasted holdings count too
       const w = (Number(h.weight) || 0) / 100;
-      if (w > 0) addExp(h.symbol, 0, v * w, p.manual ? (p.name || p.ticker) : p.ticker);
+      if (w > 0) addExp(h.symbol, 0, v * w, fundLabel(p));
     });
   });
 
@@ -3368,6 +3456,7 @@ function manualFundMenuItems(p) {
     ...(p.link ? [{ label: 'Open fund link', action: () => openUrl(p.link) }] : []),
     ...(acctLink ? [{ label: 'Open plan website', action: () => openUrl(acctLink) }] : []),
     { label: 'Copy value (' + fmtMoney(posValue(p)) + ')', action: () => copyText(posValue(p).toFixed(2), 'Copied') },
+    standInMenu(p),
     { label: 'Research', items: buildResearchMenuItems(p.standIn || p.ticker, true) },
     '-',
     { label: 'Remove this fund', danger: true, confirm: true, action: () => deletePosition(p) }
@@ -3398,6 +3487,7 @@ function openPositionContextMenu(ev, p) {
     { label: 'Mark reviewed today', action: () => { p.lastReviewed = todayStr(); saveState(); toast(`Reviewed ${p.ticker}`); render(); } },
     { label: 'Edit position', action: () => openPositionModal(p, p.isEtf) },
     ...(p.isEtf ? [{ label: 'Edit ETF holdings & fee', action: () => openEtfHoldingsModal(p) }] : []),
+    ...(needsStandIn(p) ? [standInMenu(p)] : []),
     { label: 'Research', items: buildResearchMenuItems(p.ticker, p.isEtf) },
     '-',
     { label: p.isEtf ? 'Move to Individual Stocks' : 'Move to ETFs Bucket', action: () => {
@@ -3411,6 +3501,33 @@ function openPositionContextMenu(ev, p) {
     { label: 'Delete', danger: true, confirm: true, action: () => deletePosition(p) }
   ];
   showMenu(ev, items);
+}
+
+/* 0.9: Looks like... for funds with no ticker to look up (401(k) funds, hand-entered funds). */
+const COMMON_STANDINS = [['VOO', 'S&P 500'], ['VTI', 'Total US market'], ['VXUS', 'International'], ['VT', 'Whole world'], ['QQQ', 'Nasdaq 100'], ['VUG', 'Large growth'], ['VTV', 'Large value'], ['VO', 'Mid cap'], ['VB', 'Small cap'], ['VXF', 'Extended market'], ['BND', 'Bonds']];
+function standInMenu(p) {
+  const guess = guessStandIn(p), cur = (p.standIn || '').toUpperCase();
+  return { label: cur ? 'Looks like ' + cur : 'Looks like...', items: [
+    ...(guess ? [{ label: 'Use ' + guess + ' (suggested from the name)', action: () => setStandIn(p, guess) }, '-'] : []),
+    ...COMMON_STANDINS.map(([s, what]) => ({ label: s + ': ' + what, checked: cur === s, toggle: on => setStandIn(p, on ? s : '') })),
+    '-',
+    { label: 'Other ETF...', action: () => openStandInModal(p) },
+    ...(cur && !holdingsFor(p).length ? [{ label: 'Get holdings for ' + cur, action: () => setStandIn(p, cur) }] : []),
+    { label: 'No stand-in', disabled: !cur && p.standInNone, action: () => setStandIn(p, '') }
+  ] };
+}
+function openStandInModal(p) {
+  openModal('What ' + fundLabel(p) + ' looks like',
+    `<div class="field"><label for="siTk">An ETF that holds about the same (for example VOO for an S&amp;P 500 fund)</label>
+      <input id="siTk" value="${esc(p.standIn || guessStandIn(p))}" placeholder="VOO" style="text-transform:uppercase;" /></div>
+     <div class="sub">Its holdings then count for this fund in Full exposure, look-through and each stock's accounts.</div>`,
+    `<button id="mCancel" class="quiet">Cancel</button><button id="mSave" class="primary">Save</button>`);
+  const inp = mBody.querySelector('#siTk');
+  inp.focus(); inp.select();
+  const save = () => { const v = inp.value.trim(); closeModal(); setStandIn(p, v); };
+  mFoot.querySelector('#mCancel').onclick = closeModal;
+  mFoot.querySelector('#mSave').onclick = save;
+  mBody.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') closeModal(); };
 }
 
 function deletePosition(p) {
@@ -3808,7 +3925,7 @@ function openEtfHoldingsModal(p) {
   const er = p.expenseRatio != null ? p.expenseRatio : (cache.expenseRatio != null ? cache.expenseRatio : '');
 
   openModal(
-    `${p.ticker} Holdings & Expense Ratio`,
+    `${fundLabel(p)} Holdings & Expense Ratio`,
     `
       <div class="form-row-2">
         <div class="field">
@@ -3833,7 +3950,9 @@ function openEtfHoldingsModal(p) {
   );
 
   mFoot.querySelector('#mCancel').onclick = closeModal;
+  if (needsStandIn(p)) mFoot.querySelector('#mFetchAv').textContent = 'Looks like an ETF...';   // 0.9: no ticker to look up
   mFoot.querySelector('#mFetchAv').onclick = async () => {
+    if (needsStandIn(p)) { openStandInModal(p); return; }
     const ok = await fetchAlphaVantageEtf(p.ticker);
     if (ok) { closeModal(); render(); }
   };
