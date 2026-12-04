@@ -1,0 +1,1432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script type="application/json" id="tome-addon">
+{
+  "id": "my-insurance",
+  "name": "My Insurance",
+  "version": "0.4",
+  "api": 1,
+  "description": "Your policies and benefits in plain words: what you can use now, what resets soon and when things renew.",
+  "icon": "\u003csvg viewBox=\"0 0 48 48\">\u003cpath d=\"M24 6l15 6v11c0 9.5-6.5 16-15 19-8.5-3-15-9.5-15-19V12z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>\u003cpath d=\"M17 24l5 5 9-10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003c/svg>"
+}
+</script>
+<meta charset="utf-8">
+<title>My Insurance</title>
+<!-- Built from tomer629/Tome-Addons my-insurance/src by scripts/build.mjs. Edit the source files, not this file. -->
+<style>
+/* 10-base.css */
+/* Layout: fits the window with no page scrolling; long lists scroll inside their own box. */
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { padding: 0 !important; background: var(--bg); color: var(--fg); font-family: var(--font, var(--sans)); font-size: calc(14px * var(--t)); }
+.app { height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 10px 14px 12px; box-sizing: border-box; }
+.grow { flex: 1; }
+.small { padding: 4px 10px !important; font-size: calc(13px * var(--t)) !important; }
+.mono { font-family: var(--mono); }
+svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* header */
+.bar { display: flex; align-items: center; gap: 12px; min-height: 36px; flex: none; }
+.title { margin: 0; font-size: calc(18px * var(--t)); font-weight: 650; }
+.actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.tabs { display: flex; gap: 4px; }
+.tab { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; font-size: calc(13px * var(--t)); color: var(--fg); cursor: pointer; }
+.tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.tab.info { border-style: dashed; color: var(--muted); }
+.upd-note { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); flex: none; }
+.upd-note span { flex: 1; }
+
+/* shared row pieces */
+.it-icon { width: 34px; height: 34px; flex: none; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.ki { width: 20px; height: 20px; }
+.it-main { flex: 1; min-width: 0; }
+.it-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it-pol { font-weight: 400; color: var(--muted); font-size: calc(12.5px * var(--t)); margin-left: 4px; }
+.it-sub { color: var(--muted); font-size: calc(13px * var(--t)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.it-sub.flex { display: flex; align-items: center; min-width: 0; }
+.it-sub.flex .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.flag { flex: none; white-space: nowrap; display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; border: 1px dashed var(--muted); font-size: calc(11.5px * var(--t)); color: var(--muted); cursor: help; }
+.tome-chip.ok { background: var(--accent-soft); color: var(--accent); }
+.tome-chip.soon { background: var(--soon-soft); color: var(--soon); }
+.linkish { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; }
+a { color: var(--accent); }
+
+/* empty */
+.empty-view { flex: 1; min-height: 0; display: grid; place-items: center; }
+.welcome { max-width: 560px; padding: 28px 32px; text-align: center; }
+.welcome > .ki { width: 44px; height: 44px; color: var(--accent); }
+.welcome h2 { margin: 10px 0 6px; font-size: calc(20px * var(--t)); }
+.steps { text-align: left; margin: 18px auto; padding-left: 22px; line-height: 1.7; }
+.tome-row.center { justify-content: center; gap: 8px; display: flex; flex-wrap: wrap; }
+
+/* 20-views.css */
+/* Coming up and Policies. */
+
+.coming { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.col { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.col-head { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px 8px; border-bottom: 1px solid var(--line); flex: none; }
+.col-head h3 { margin: 0; font-size: calc(15px * var(--t)); }
+.col-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 8px; }
+.col-list .tome-empty { padding: 30px 16px; }
+.grp { font-size: calc(12px * var(--t)); font-weight: 600; color: var(--muted); padding: 10px 8px 4px; text-transform: none; }
+
+.item, .nx, .pc, .ben { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 8px; cursor: pointer; outline: none; }
+.item:hover, .nx:hover, .pc:hover, .ben:hover, .item:focus, .nx:focus, .pc:focus-visible, .ben:focus { background: var(--accent-soft); }
+.item.soon { box-shadow: inset 3px 0 0 var(--soon); }
+.it-when { text-align: right; flex: none; display: flex; flex-direction: column; font-size: calc(13px * var(--t)); }
+.it-when b { font-weight: 600; }
+.it-when span { color: var(--muted); font-size: calc(12px * var(--t)); }
+.item.soon .it-when b { color: var(--soon); }
+.used-btn { flex: none; opacity: .75; }
+.item:hover .used-btn, .ben:hover .used-btn, .used-btn:focus { opacity: 1; }
+
+.nx-date { width: calc(84px * var(--t)); flex: none; display: flex; flex-direction: column; }
+.nx-date b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.nx-date span { color: var(--muted); font-size: calc(12px * var(--t)); }
+.nx.perk .it-icon { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+
+/* policies */
+.policies { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 30%) 1fr; gap: 14px; }
+.pol-list { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.pc { background: var(--card); border: 1px solid var(--line); }
+.pc.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pc-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; font-size: calc(12.5px * var(--t)); }
+.add-pol { align-self: flex-start; margin-top: 4px; }
+.pol-detail { min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.pd-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); flex: none; }
+.pd-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.pd-icon .ki { width: 24px; height: 24px; }
+.pd-title h2 { margin: 0; font-size: calc(18px * var(--t)); }
+.pd-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; }
+.pd-sum { margin: 0 0 12px; line-height: 1.5; }
+.infos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 16px; margin-bottom: 6px; }
+.info span { display: block; font-size: calc(12px * var(--t)); color: var(--muted); }
+.info div { overflow: hidden; text-overflow: ellipsis; }
+.pd-sec { margin-top: 14px; }
+.pd-sec h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: calc(14px * var(--t)); }
+.plain { margin: 0; padding-left: 18px; line-height: 1.55; }
+.bens { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.ben { border-radius: 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.ben:last-child { border-bottom: 0; }
+.ben.stale { opacity: .7; }
+.ben-main { flex: 1; min-width: 0; }
+.ben-name { font-weight: 600; }
+.ben-sub { color: var(--muted); font-size: calc(13px * var(--t)); margin-top: 1px; }
+.ben-sub.note { font-style: italic; }
+.ben-st { flex: none; width: calc(130px * var(--t)); display: flex; flex-direction: column; align-items: flex-end; font-size: calc(12.5px * var(--t)); }
+.st { font-weight: 600; font-size: calc(13px * var(--t)); }
+.st.ok { color: var(--ok); }
+.st.soon { color: var(--soon); }
+.st.used, .st.any { color: var(--muted); }
+.perks { display: flex; flex-direction: column; gap: 4px; }
+.perk-row { display: flex; gap: 10px; align-items: baseline; }
+.perk-row.on b { color: var(--ok); }
+.pd-foot { margin: 14px 0 0; font-size: calc(12px * var(--t)); }
+
+/* Each kind of policy gets its own color, made by turning the theme accent around the color wheel, so it suits
+   light and dark themes. Browsers without relative colors keep the accent. Resetting soon is shown by the amber
+   stripe and date, not the icon. */
+.it-icon[class*="kc-"], .pd-icon[class*="kc-"] { background: color-mix(in srgb, currentColor 14%, transparent); }
+.kc-vision { color: var(--accent); }
+.kc-medical { color: var(--accent); color: hsl(from var(--accent) calc(h + 145) clamp(45, s, 80) l); }
+.kc-accident { color: var(--accent); color: hsl(from var(--accent) calc(h + 165) clamp(45, s, 80) l); }
+.kc-home, .kc-renters { color: var(--accent); color: hsl(from var(--accent) calc(h - 120) clamp(40, s, 70) l); }
+.kc-auto { color: var(--accent); color: hsl(from var(--accent) calc(h - 85) clamp(40, s, 70) l); }
+.kc-perks { color: var(--accent); color: hsl(from var(--accent) calc(h - 55) clamp(40, s, 70) l); }
+.kc-dental { color: var(--accent); color: hsl(from var(--accent) calc(h - 35) clamp(45, s, 80) l); }
+.kc-umbrella { color: var(--accent); color: hsl(from var(--accent) calc(h + 35) clamp(45, s, 80) l); }
+.kc-disability { color: var(--accent); color: hsl(from var(--accent) calc(h + 60) clamp(45, s, 80) l); }
+.kc-pet { color: var(--accent); color: hsl(from var(--accent) calc(h + 85) clamp(45, s, 80) l); }
+.kc-life { color: var(--accent); color: hsl(from var(--accent) calc(h + 115) clamp(45, s, 80) l); }
+.kc-other { color: var(--muted); }
+
+/* 30-windows.css */
+/* Windows. They fit the screen; only their lists scroll. */
+.backdrop { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: rgb(0 0 0 / .38); }
+.modal { width: min(560px, 94vw); max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 48px rgb(0 0 0 / .3); }
+.modal.small { width: min(360px, 94vw); }
+.modal.mid-h { width: min(820px, 96vw); }
+.modal.wide { width: min(1140px, 96vw); height: min(640px, calc(100vh - 32px)); }
+.m-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.m-head h2 { margin: 0; font-size: calc(17px * var(--t)); }
+.m-body { padding: 14px 16px; flex: 1; min-height: 0; overflow: auto; }
+.modal.wide .m-body { overflow: hidden; }
+.m-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); flex: none; }
+.m-foot:empty { display: none; }
+.check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.nf { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nf > span { font-size: calc(12px * var(--t)); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf input, .nf select, .nf textarea { width: 100%; box-sizing: border-box; min-width: 0; padding: 5px 8px; }
+.nf textarea { resize: vertical; font: inherit; }
+.danger { color: var(--late); }
+.field { display: flex; flex-direction: column; gap: 4px; }
+
+/* import */
+.imp { display: grid; grid-template-columns: minmax(320px, 38%) 1fr; gap: 14px; height: 100%; }
+.imp-left { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#impText { flex: 1; min-height: 0; resize: none; font-family: var(--mono); font-size: calc(13px * var(--t)); line-height: 1.45; padding: 10px; }
+.imp-help { margin: 0; font-size: calc(13px * var(--t)); line-height: 1.6; }
+.imp-right { min-height: 0; overflow: auto; padding-right: 2px; }
+.ic { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--card); }
+.ic.dup { border-left-color: var(--soon); }
+.ic-head { display: flex; align-items: center; gap: 10px; }
+.ic-sum { margin: 8px 0 0; line-height: 1.45; }
+.ic-bens { margin: 8px 0 0; padding-left: 18px; line-height: 1.55; font-size: calc(13.5px * var(--t)); }
+.ic p.sub { margin: 6px 0 0; font-size: calc(13px * var(--t)); }
+.ic-warn { margin: 8px 0 0; color: var(--soon); font-size: calc(13px * var(--t)); }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--col); flex: none; }
+.seg button { border: 0; background: none; border-radius: 6px; padding: 4px 10px; font-size: calc(13px * var(--t)); color: var(--fg); cursor: pointer; }
+.seg button.on { background: var(--bg); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+
+/* edit windows */
+.pe { display: flex; flex-direction: column; gap: 10px; }
+.pe-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pe-row.two { grid-template-columns: 1fr 1fr; }
+.be-every { display: flex; gap: 6px; }
+.be-every select { flex: 1; }
+.be-every input { width: calc(64px * var(--t)) !important; flex: none; }
+.uses { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tome-chip.use { display: inline-flex; align-items: center; gap: 4px; }
+.tome-chip .x { border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--muted); font: inherit; }
+.tome-chip .x:hover { color: var(--late); }
+#beAddUse { width: auto !important; }
+
+/* settings, what's new */
+.st { display: flex; flex-direction: column; gap: 14px; }
+.st-warn { max-width: 260px; }
+.st-sec .p-title { font-weight: 600; margin-bottom: 4px; }
+.st-sec p { margin: 0 0 8px; }
+.wn-head { margin: 4px 0 6px; }
+.wn-list { margin: 0 0 10px; padding-left: 18px; line-height: 1.55; }
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <nav class="tabs" id="fallbackNav" hidden></nav>
+    <h1 class="title" id="viewTitle">Coming up</h1>
+    <span class="sub" id="viewSub"></span>
+    <div class="actions">
+      <button class="quiet" id="btnAdd" title="Add a policy by hand">Add policy</button>
+      <button class="primary" id="btnImport" title="Add or update policies from a chat's answer (Ctrl+V anywhere works too)">Import policy</button>
+      <button class="icon-btn" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+  </header>
+  <div id="updNote" class="upd-note" hidden></div>
+
+  <main id="viewEmpty" class="empty-view" hidden></main>
+  <main id="viewComing" class="coming" hidden>
+    <section class="col tome-card">
+      <div class="col-head"><h3>Ready to use</h3><span class="sub" id="readyCount"></span></div>
+      <div class="col-list" id="readyList"></div>
+    </section>
+    <section class="col tome-card">
+      <div class="col-head"><h3>Next up</h3><span class="sub">eligible again, perks and renewals</span></div>
+      <div class="col-list" id="nextList"></div>
+    </section>
+  </main>
+  <main id="viewPolicies" class="policies" hidden>
+    <section class="pol-list" id="polList"></section>
+    <section class="pol-detail tome-card" id="polDetail"></section>
+  </main>
+</div>
+
+<div id="backdrop" class="backdrop" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="m-head"><h2 id="mTitle"></h2><button class="icon-btn" id="mClose" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="mBody" class="m-body"></div>
+    <div id="mFoot" class="m-foot"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+const ADDON = {"version":"0.4","changes":[{"version":"0.4","date":"2026-12-04","lines":["Settings checks for updates by itself when it opens; no need to click Check for updates. Thomas asked for this 2026-12-04.","Update buttons show Updating... while Tome installs, and Try again if it couldn't."]},{"version":"0.3","date":"2026-12-04","lines":["Each kind of policy has its own icon color (vision, medical, dental, auto and so on), matched to your theme in light and dark. Thomas asked for this 2026-12-04.","Benefits resetting soon keep their policy color; the amber stripe and Use by date still mark them."]},{"version":"0.2","date":"2026-12-02","lines":["First full version: every policy and benefit in one place, in plain words.","Coming up: what you can use now (anything resetting soon first, with its use-by date) and what comes next: eligible again dates, perks running out and renewals.","Policies: one card per policy with its summary, details, coverage, benefits and perks.","Import policy: copy the instructions into an AI chat with your documents, paste the answer back, check the preview and save. Importing a policy you already have updates it and keeps your used dates.","Mark a benefit used with one click (or on a past date). Benefits that share one allowance, like contacts instead of glasses, count together.","The top bar shows how many benefits are ready to use."]}],"spec":"# My Insurance\n\nEvery insurance policy and benefit in one place, in plain words, with when each benefit can be used next and when each policy renews.\n\nBuilt in 0.2 (2026-12-02). Decisions are in BACKLOG.md.\n\n## What it does\n\nKeeps Thomas's policies (health, dental, vision, auto, home, life, work perks and more) with a plain-words summary of each, the benefits inside them, how often each benefit can be used, when he last used it, and when it can be used next. The point is visibility: no benefit (like the yearly eye exam) goes unused because it was forgotten, and nothing renews by surprise.\n\nPolicies get in through Import policy: the add-on copies instructions for an AI chat, Thomas pastes them into a chat with his benefit PDF or screenshots, and pastes the chat's answer back. Everything can also be typed or fixed by hand.\n\n## Import format (confirmed 2026-12-02)\n\nLabeled lines, one per line, a blank line between blocks. A `POLICY:` block starts each policy; the `BENEFIT:` blocks and `PERK:` lines after it belong to it, until the next `POLICY:`. Several policies can come in one paste. The reader is forgiving: any case, extra spaces, bullets or bold markers around labels, `$` and commas in money, missing lines (left empty or default), unknown labels (kept as notes).\n\n### Policy block\n\n| Label | Meaning |\n|---|---|\n| `POLICY:` | Short name Thomas will recognize, like `Vision (WellVision)` |\n| `KIND:` | medical, dental, vision, life, disability, auto, home, renters, pet, umbrella, accident, perks, other |\n| `COMPANY:` | Who provides it |\n| `PLAN YEAR:` | When the plan year starts, like `January 1` or `July 1` |\n| `RENEWS:` | Next renewal date, `YYYY-MM-DD` |\n| `COST:` | Premium in plain words, like `$8.50 per paycheck` |\n| `DEDUCTIBLE:` | Plain words, like `$500 per year, then 80% covered` (shown, not tracked) |\n| `COVERS:` | One coverage line each, mainly for auto, home and life, like `Liability $100,000 / $300,000` |\n| `PHONE:`, `WEBSITE:` | How to reach them |\n| `SUMMARY:` | Two or three plain sentences: what it is and the main thing to know |\n| `NOTE:` | Any number; things worth knowing, in plain words |\n\n### Benefit block\n\n| Label | Meaning |\n|---|---|\n| `BENEFIT:` | Short name, like `Eye exam` |\n| `EVERY:` | `1 year`, `2 years`, `6 months`, ... or `as needed` |\n| `COUNTS FROM:` | A month (`January`): the period resets on a fixed date; or `last use`: it resets that long after the last use. Default: the policy's plan year month |\n| `TIMES:` | Uses per period, default 1 (dental cleanings: 2) |\n| `YOU PAY:` | Plain words, like `$15` or `$20 per visit` |\n| `YOU GET:` | Plain words, what is covered |\n| `LIMIT:` | Allowance or cap in plain words, like `$170` |\n| `CHOOSE ONE:` | A group name; benefits with the same group share one use per period (contacts or glasses) |\n| `STATUS:` | `eligible` if the provider's site says so: means not used this period, even when LAST USED is unknown |\n| `LAST USED:` | `YYYY-MM-DD` or `unknown` |\n| `NOTE:` | Any number |\n\n### Perk line\n\n`PERK: \u003cwhat> | \u003cwhen>`, where when is `same day as \u003cbenefit>` or `\u003cN> months after \u003cbenefit>`. A countdown starts when that benefit is marked used.\n\n### Example (made up)\n\n```\nPOLICY: Vision\nKIND: vision\nCOMPANY: Example Vision Co\nPLAN YEAR: January 1\nRENEWS: 2027-01-01\nSUMMARY: Yearly eye exam and glasses or contacts. Use network doctors.\n\nBENEFIT: Eye exam\nEVERY: 1 year\nCOUNTS FROM: January\nYOU PAY: $15\nSTATUS: eligible\nLAST USED: unknown\n\nBENEFIT: Frames\nEVERY: 2 years\nCOUNTS FROM: January\nYOU PAY: $20 with lenses\nLIMIT: $170\nCHOOSE ONE: eyewear\n\nBENEFIT: Contacts\nEVERY: 1 year\nLIMIT: $170\nCHOOSE ONE: eyewear\n\nPERK: 20% off extra glasses | 12 months after Eye exam\n```\n\n### AI instructions (what Copy instructions for AI says)\n\n- Use the exact format, everything in one code block, nothing else in it.\n- Plain, short words a non-expert understands (\"you pay $15\", not \"copay applies\").\n- Dates `YYYY-MM-DD`; write `unknown` when the document doesn't say; never guess dates.\n- Fill LAST USED from any claim or benefit history included.\n- Leave out member ID, policy and group numbers.\n- One POLICY block per policy; several are fine.\n\n### Importing over an existing policy (confirmed 2026-12-02)\n\nA policy whose name matches one already saved updates it: plan details are replaced, Thomas's used dates are kept (a newer LAST USED from the import is added). Benefits match by name; benefits no longer in the import are kept and marked so Thomas can delete them.\n\n## Screens (confirmed 2026-12-02: Coming up + Policies tabs)\n\nTabs are pills in Tome's top bar (tome.bar), with a fallback row when Tome has no bar. Keys: 1 Coming up, 2 Policies, I Import policy, Ctrl+V anywhere pastes an answer into Import policy.\n\n- **Empty (first run):** three steps and buttons: Copy instructions for AI, Import policy, Add by hand.\n- **Coming up (main):** two cards, each scrolling inside itself.\n  - Ready to use: \"Use before it resets\" first (resets within the warning window, amber, with Use by date), then the rest. Each row: benefit, policy, what you pay or the limit, flags (no use recorded, pick one: group, cycle not known), Used it button. Right-click: Used it today, Used on a date, Remove last use, Set cycle start, Edit benefit, Open policy, Copy details, Delete. Click opens the policy. U marks used.\n  - Next up, in date order: eligible again dates, perks running and when they end, policy renewals (amber when within the warning window).\n- **Policies:** policy cards on the left (kind icon, company, ready count, renewal date); the chosen policy on the right: summary, details (renews, plan year, cost, deductible, phone (click copies), website, member info), coverage, benefits with status and Used it, perks, good to know. Right-click a policy or the More button: Edit, Add benefit, Update from a document, Copy summary, Open website, Delete. Delete key deletes (Undo).\n- **Import policy window:** paste box, Copy instructions for AI, preview of every policy and benefit read, New or Update existing / Add as new per policy, warnings for anything not understood.\n- **Edit policy / Edit benefit windows:** every field, used dates as chips (add or remove).\n- **Settings (gear via tome.onSettings):** ready count in the top bar, warning window (30, 60 or 90 days), Copy instructions for AI, the version and an update check that runs when Settings opens (tome.update, Tome 1.51+), Make changes to this add-on, What's new, Export data.\n\n## How eligibility works (20-rules.js)\n\n- Fixed periods (COUNTS FROM a month): the period runs from the reset date for EVERY years or months. Uses inside the current period count against TIMES. Ready means uses are left; Use by is the day before the next reset.\n- Rolling (COUNTS FROM last use): each use comes back EVERY after it.\n- Every 2+ years with no cycle start: the cycle is taken from the last use; with no use, it is assumed to end at the next reset, so it is never missed, and flagged \"cycle not known\" until Set cycle start is used.\n- CHOOSE ONE: a use of another benefit in the same group counts while that use is in the other benefit's own current period.\n- STATUS: eligible on import is kept as eligibleSeen; marking used clears it.\n- Perks: active from a use of the named benefit for the given months (or that day only).\n- Renewals roll forward a year at a time once the saved date has passed.\n\n## Saved data\n\n```json\n{\n  \"version\": 1,\n  \"policies\": [{ \"id\": \"p1\", \"name\": \"Vision\", \"kind\": \"vision\", \"company\": \"\", \"planYear\": \"January 1\", \"planMonth\": 1, \"planDay\": 1,\n                 \"renews\": \"2027-01-01\", \"cost\": \"\", \"deductible\": \"\", \"covers\": [], \"phone\": \"\", \"website\": \"\",\n                 \"summary\": \"\", \"notes\": [], \"memberInfo\": \"\", \"created\": \"2026-12-02\", \"updated\": \"2026-12-02\",\n                 \"benefits\": [{ \"id\": \"b1\", \"name\": \"Eye exam\", \"every\": { \"n\": 1, \"unit\": \"year\" }, \"fromMonth\": 1, \"fromDay\": 1,\n                                \"cycleStart\": \"\", \"times\": 1, \"pay\": \"$15\", \"get\": \"\", \"limit\": \"\", \"group\": \"\", \"notes\": [],\n                                \"uses\": [\"2026-03-12\"], \"eligibleSeen\": \"\", \"stale\": false }],\n                 \"perks\": [{ \"id\": \"k1\", \"what\": \"20% off extra glasses\", \"benefit\": \"Eye exam\", \"months\": 12 }] }],\n  \"settings\": { \"barPill\": true, \"warnDays\": 60 },\n  \"seenVersion\": \"0.2\"\n}\n```\n\n`every.unit` is year, month or needed. `fromMonth` 0 means counted from last use. `perks[].months` 0 means same day.\n\n## Kit calls used\n\ntome.data, tome.menu, tome.toast, tome.copy, tome.download, tome.open, tome.bar, tome.onSettings, tome.aiPack, tome.update (1.51+, optional)\n"};
+if (typeof tome !== 'undefined' && tome && typeof tome.about === 'function' && ADDON.spec) tome.about(ADDON.spec);
+/* ---- 00-core.js ---- */
+/* State, saving and helpers. Saved data must stay readable by every later version: never rename or remove a field,
+   give new fields a default in load(). Dates are kept as YYYY-MM-DD text. */
+const DATA_VERSION = 1;
+const hasTome = typeof tome !== 'undefined' && !!tome;
+const isPreview = hasTome && !!tome.preview;
+const hasBar = hasTome && !!tome.bar && typeof tome.bar.set === 'function';
+
+const KINDS = [
+  { k: 'medical', label: 'Medical' }, { k: 'dental', label: 'Dental' }, { k: 'vision', label: 'Vision' },
+  { k: 'life', label: 'Life' }, { k: 'disability', label: 'Disability' }, { k: 'accident', label: 'Accident' },
+  { k: 'auto', label: 'Auto' }, { k: 'home', label: 'Home' }, { k: 'renters', label: 'Renters' },
+  { k: 'umbrella', label: 'Umbrella' }, { k: 'pet', label: 'Pet' }, { k: 'perks', label: 'Work perks' }, { k: 'other', label: 'Other' }
+];
+const KIND = Object.fromEntries(KINDS.map(x => [x.k, x]));
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+let state = null;
+const ui = { view: 'coming', today: '', sel: '' };
+
+function defaultState() {
+  return { version: DATA_VERSION, policies: [], settings: { barPill: true, warnDays: 60 }, seenVersion: '' };
+}
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = v => typeof v === 'string' ? v : (v == null ? '' : String(v));
+const strList = v => Array.isArray(v) ? v.map(str).filter(Boolean) : [];
+const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+function fixBenefit(b) {
+  const e = isObj(b.every) ? b.every : {};
+  const unit = ['year', 'month', 'needed'].includes(e.unit) ? e.unit : 'year';
+  return Object.assign({}, b, {
+    id: str(b.id) || uid('b'), name: str(b.name) || 'Benefit',
+    every: { n: Math.max(1, Math.round(Number(e.n) || 1)), unit },
+    fromMonth: Number.isInteger(b.fromMonth) && b.fromMonth >= 0 && b.fromMonth <= 12 ? b.fromMonth : 1,
+    fromDay: Number.isInteger(b.fromDay) && b.fromDay >= 1 && b.fromDay <= 28 ? b.fromDay : 1,
+    cycleStart: isDate(b.cycleStart) ? b.cycleStart : '',
+    times: Math.max(1, Math.round(Number(b.times) || 1)),
+    pay: str(b.pay), get: str(b.get), limit: str(b.limit), group: str(b.group),
+    notes: strList(b.notes),
+    uses: Array.isArray(b.uses) ? b.uses.filter(isDate).sort() : [],
+    eligibleSeen: isDate(b.eligibleSeen) ? b.eligibleSeen : '',
+    stale: !!b.stale
+  });
+}
+function fixPolicy(p) {
+  return Object.assign({}, p, {
+    id: str(p.id) || uid('p'), name: str(p.name) || 'Policy',
+    kind: KIND[p.kind] ? p.kind : 'other',
+    company: str(p.company), planYear: str(p.planYear),
+    planMonth: Number.isInteger(p.planMonth) && p.planMonth >= 1 && p.planMonth <= 12 ? p.planMonth : 1,
+    planDay: Number.isInteger(p.planDay) && p.planDay >= 1 && p.planDay <= 28 ? p.planDay : 1,
+    renews: isDate(p.renews) ? p.renews : '',
+    cost: str(p.cost), deductible: str(p.deductible), covers: strList(p.covers),
+    phone: str(p.phone), website: str(p.website), summary: str(p.summary), notes: strList(p.notes),
+    memberInfo: str(p.memberInfo),
+    benefits: Array.isArray(p.benefits) ? p.benefits.filter(isObj).map(fixBenefit) : [],
+    perks: Array.isArray(p.perks) ? p.perks.filter(isObj).map(k => Object.assign({}, k, { id: str(k.id) || uid('k'), what: str(k.what), benefit: str(k.benefit), months: Math.max(0, Math.round(Number(k.months) || 0)) })) : [],
+    created: str(p.created), updated: str(p.updated)
+  });
+}
+function load(v) {
+  const d = defaultState(), s = isObj(v) ? v : {};
+  const settings = Object.assign({}, d.settings, isObj(s.settings) ? s.settings : {});
+  settings.barPill = settings.barPill !== false;
+  settings.warnDays = [30, 60, 90].includes(Number(settings.warnDays)) ? Number(settings.warnDays) : 60;
+  return Object.assign({}, s, {
+    version: DATA_VERSION, settings,
+    policies: Array.isArray(s.policies) ? s.policies.filter(isObj).map(fixPolicy) : [],
+    seenVersion: typeof s.seenVersion === 'string' ? s.seenVersion : ''
+  });
+}
+function save() {
+  if (!hasTome || !tome.data) return;
+  try {
+    const p = tome.data.set(state);
+    if (p && typeof p.catch === 'function') p.catch(e => toast('Could not save: ' + ((e && e.message) || e)));
+  } catch (e) { toast('Could not save: ' + e.message); }
+}
+// Run a change with Undo: the whole state goes back as it was.
+function change(fn, msg) {
+  const before = JSON.stringify(state);
+  const r = fn();
+  save(); render();
+  if (msg) toast(msg, { undo: () => { state = load(JSON.parse(before)); save(); render(); } });
+  return r;
+}
+
+/* ---- helpers ---- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let uidN = 0;
+function uid(p) { return p + Date.now().toString(36) + (uidN++).toString(36) + Math.random().toString(36).slice(2, 5); }
+const pad = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const keyDate = k => { const [y, m, d] = String(k).split('-').map(Number); return new Date(y, m - 1, d); };
+const ymd = (y, m, d) => dayKey(new Date(y, m - 1, d));
+function addMonths(k, n) { const d = keyDate(k); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return dayKey(d); }
+const daysBetween = (a, b) => Math.round((keyDate(b) - keyDate(a)) / 864e5);
+function fmtDate(k, withYear) {
+  if (!isDate(k)) return '';
+  const d = keyDate(k), y = d.getFullYear() !== keyDate(ui.today).getFullYear();
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: (withYear || y) ? 'numeric' : undefined });
+}
+function relDays(k) {
+  const n = daysBetween(ui.today, k);
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  if (n < 0) return Math.abs(n) + ' days ago';
+  if (n < 60) return 'in ' + n + ' days';
+  const m = Math.round(n / 30.4);
+  return m < 24 ? 'in ' + m + ' months' : 'in ' + Math.round(n / 365) + ' years';
+}
+const policyById = id => state.policies.find(p => p.id === id) || null;
+function findBenefit(pid, bid) { const p = policyById(pid); return p ? { p, b: p.benefits.find(b => b.id === bid) || null } : { p: null, b: null }; }
+const sameName = (a, b) => str(a).trim().toLowerCase() === str(b).trim().toLowerCase();
+
+function toast(text, opts) { if (hasTome && tome.toast) tome.toast(text, opts); }
+function showMenu(ev, items) {
+  if (!hasTome || !tome.menu) { if (ev.preventDefault) ev.preventDefault(); return; }
+  if (ev.__xy) tome.menu(ev.x, ev.y, items); else tome.menu(ev, items);
+}
+function copyText(t) { if (hasTome && tome.copy) tome.copy(t); }
+function openUrl(u) {
+  let url = str(u).trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  if (hasTome && tome.open) tome.open(url); else window.open(url, '_blank');
+}
+
+/* Icons: inline SVG, stroke follows the text color. */
+const ICONS = {
+  medical: '<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
+  dental: '<path d="M7 3c-2.5 0-4 2-4 5 0 4 2 6 2.5 10 .3 2 1.2 3 2 3 1.5 0 1.5-5 4.5-5s3 5 4.5 5c.8 0 1.7-1 2-3 .5-4 2.5-6 2.5-10 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/>',
+  vision: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  life: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/>',
+  auto: '<path d="M5 17h14M3 13l2-6h14l2 6v5h-3v-2H6v2H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/>',
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  pet: '<circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 12c-3 0-6 4-6 6.5 0 1.5 1.5 2.5 3 2 1.2-.4 2-.8 3-.8s1.8.4 3 .8c1.5.5 3-.5 3-2C18 16 15 12 12 12z"/>',
+  perks: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
+};
+ICONS.renters = ICONS.home; ICONS.disability = ICONS.shield; ICONS.accident = ICONS.medical; ICONS.umbrella = ICONS.shield; ICONS.other = ICONS.shield;
+const kindTile = (k, cls = 'it-icon') => `<span class="${cls} kc-${KIND[k] ? k : 'other'}">${kindIcon(k)}</span>`;
+const kindIcon = k => `<svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ICONS.shield}</svg>`;
+
+/* ---- 10-parse.js ---- */
+/* Import format (SPEC.md): labeled lines, POLICY blocks with their BENEFIT blocks and PERK lines. The reader is
+   forgiving: any case, bullets, bold markers, code fences, missing lines, and unknown labels (kept as notes). */
+
+const POLICY_LABELS = { 'policy': 'name', 'kind': 'kind', 'company': 'company', 'plan year': 'planYear', 'renews': 'renews', 'renewal': 'renews',
+  'cost': 'cost', 'premium': 'cost', 'deductible': 'deductible', 'covers': 'covers', 'coverage': 'covers', 'phone': 'phone', 'website': 'website',
+  'summary': 'summary', 'note': 'notes', 'notes': 'notes' };
+const BENEFIT_LABELS = { 'benefit': 'name', 'every': 'every', 'how often': 'every', 'counts from': 'from', 'resets': 'from', 'times': 'times',
+  'you pay': 'pay', 'you get': 'get', 'limit': 'limit', 'allowance': 'limit', 'choose one': 'group', 'status': 'status', 'last used': 'lastUsed',
+  'note': 'notes', 'notes': 'notes' };
+const LABEL_RE = /^([a-z][a-z ]{1,20}?)\s*:\s*(.*)$/i;
+const WORD_N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, twelve: 12, other: 2 };
+
+function cleanLine(l) { return l.replace(/^[\s>*\-•#|]+/, '').replace(/\*\*|__/g, '').replace(/\s+$/, ''); }
+function looksLikeInsurance(t) {
+  const s = String(t || '');
+  return /^[\s>*\-•#|]*\**\s*policy\s*:/im.test(s) && /^[\s>*\-•#|]*\**\s*(benefit|kind|renews|company|summary)\s*:/im.test(s);
+}
+
+function parseDate(s) {
+  s = str(s).trim();
+  if (!s || /unknown|n\/a|none|not (stated|known)/i.test(s)) return '';
+  let m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return ymd(+m[1], +m[2], +m[3]);
+  m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s);
+  if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return ymd(y, +m[1], +m[2]); }
+  const d = new Date(s);
+  return isNaN(d) ? '' : dayKey(d);
+}
+function monthIndex(s) {
+  const m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.exec(str(s));
+  return m ? ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[1].toLowerCase()) + 1 : 0;
+}
+// "January 1", "July", "2026-07-01", "7/1" -> { month, day }
+function parsePlanYear(s) {
+  s = str(s);
+  let m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return { month: +m[2], day: Math.min(28, +m[3]) };
+  m = /^\s*(\d{1,2})\/(\d{1,2})/.exec(s);
+  if (m) return { month: +m[1], day: Math.min(28, +m[2]) };
+  const mo = monthIndex(s);
+  if (!mo) return null;
+  const d = /\b(\d{1,2})(st|nd|rd|th)?\b/.exec(s.replace(/\d{4}/, ''));
+  return { month: mo, day: d ? Math.max(1, Math.min(28, +d[1])) : 1 };
+}
+// "1 year", "every other year", "twice a year", "6 months", "as needed" -> { n, unit, times? }
+function parseEvery(s) {
+  const t = str(s).toLowerCase();
+  if (!t.trim() || /as needed|anytime|any time|when needed|medically|unlimited|no limit/.test(t)) return { n: 1, unit: 'needed' };
+  const times = /twice/.test(t) ? 2 : /three times/.test(t) ? 3 : 0;
+  let m = /(\d+|one|two|three|four|five|six|twelve|other)\s*(years?|yrs?|months?|mos?)\b/.exec(t);
+  if (m) {
+    const n = WORD_N[m[1]] || parseInt(m[1], 10) || 1, unit = /^y/.test(m[2]) ? 'year' : 'month';
+    return unit === 'month' && n % 12 === 0 ? { n: n / 12, unit: 'year', times } : { n, unit, times };
+  }
+  if (/year|annual|yearly/.test(t)) return { n: 1, unit: 'year', times };
+  if (/month/.test(t)) return { n: 1, unit: 'month', times };
+  return { n: 1, unit: 'needed' };
+}
+// "January" -> month; "last use" -> 0; "plan year" -> null (use the policy's)
+function parseFrom(s) {
+  const t = str(s).toLowerCase();
+  if (/last|since|after|rolling|previous/.test(t)) return { month: 0, day: 1 };
+  const py = parsePlanYear(s);
+  return py || null;
+}
+function parsePerk(s) {
+  const [what, when = ''] = str(s).split('|').map(x => x.trim());
+  const w = when.toLowerCase();
+  let months = 0;
+  const m = /(\d+)\s*months?/.exec(w), y = /(\d+)\s*years?/.exec(w);
+  if (m) months = +m[1]; else if (y) months = +y[1] * 12;
+  const b = /(?:after|of|as|with)\s+(?:your\s+|the\s+)?(.+)$/i.exec(when);
+  return { id: uid('k'), what: what || 'Perk', benefit: b ? b[1].trim() : '', months };
+}
+const normKind = s => { const t = str(s).toLowerCase(); const k = KINDS.find(x => t.includes(x.k) || t.includes(x.label.toLowerCase())); return k ? k.k : (/health/.test(t) ? 'medical' : /car/.test(t) ? 'auto' : /work|employer|perk/.test(t) ? 'perks' : 'other'); };
+
+// Returns { policies: [{ ...policy fields, benefits, perks, warn: [] }], problems: [] }
+function parseImport(text) {
+  const out = { policies: [], problems: [] };
+  let pol = null, ben = null, lastField = null;
+  const newPolicy = name => { pol = { name, kind: 'other', company: '', planYear: '', renews: '', cost: '', deductible: '', covers: [], phone: '', website: '', summary: '', notes: [], benefits: [], perks: [], warn: [], planMonth: 1, planDay: 1, planSet: false }; out.policies.push(pol); ben = null; lastField = { o: pol, k: 'name' }; };
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  for (const raw of lines) {
+    if (/^\s*```/.test(raw)) continue;
+    const line = cleanLine(raw);
+    if (!line.trim()) { lastField = null; continue; }
+    const m = LABEL_RE.exec(line);
+    const label = m ? m[1].trim().toLowerCase() : '';
+    const val = m ? m[2].trim() : line.trim();
+    if (label === 'policy') { newPolicy(val || 'Policy'); continue; }
+    if (label === 'benefit') {
+      if (!pol) { newPolicy('Untitled policy'); pol.warn.push('No POLICY line before the first benefit'); }
+      ben = { name: val || 'Benefit', every: { n: 1, unit: 'year' }, fromMonth: null, fromDay: 1, times: 1, pay: '', get: '', limit: '', group: '', notes: [], status: '', lastUsed: '', everyRaw: '' };
+      pol.benefits.push(ben); lastField = { o: ben, k: 'name' }; continue;
+    }
+    if (label === 'perk') {
+      if (!pol) newPolicy('Untitled policy');
+      pol.perks.push(parsePerk(val)); lastField = null; continue;
+    }
+    if (!pol) { if (m) out.problems.push('Skipped before any POLICY line: ' + line.slice(0, 60)); continue; }
+    const target = ben || pol, map = ben ? BENEFIT_LABELS : POLICY_LABELS;
+    const key = label && map[label];
+    if (!key) {
+      if (m && label.split(' ').length <= 4) { target.notes.push(m[1].trim() + ': ' + val); lastField = null; continue; }
+      // A wrapped line: add it to the field above it.
+      if (lastField && typeof lastField.o[lastField.k] === 'string') lastField.o[lastField.k] += ' ' + val;
+      else if (lastField && Array.isArray(lastField.o[lastField.k]) && lastField.o[lastField.k].length) { const a = lastField.o[lastField.k]; a[a.length - 1] += ' ' + val; }
+      else target.notes.push(val);
+      continue;
+    }
+    if (!val) continue;
+    if (ben) {
+      if (key === 'every') { const e = parseEvery(val); ben.every = { n: e.n, unit: e.unit }; if (e.times) ben.times = e.times; ben.everyRaw = val; if (e.unit === 'needed' && !/needed|any|medically|unlimited|limit/i.test(val)) pol.warn.push(ben.name + ': "' + val + '" was read as whenever needed'); }
+      else if (key === 'from') { const f = parseFrom(val); if (f) { ben.fromMonth = f.month; ben.fromDay = f.day; } }
+      else if (key === 'times') { ben.times = Math.max(1, parseInt(val, 10) || WORD_N[val.toLowerCase()] || 1); }
+      else if (key === 'lastUsed') { ben.lastUsed = parseDate(val); }
+      else if (key === 'status') { ben.status = val; }
+      else if (key === 'notes') ben.notes.push(val);
+      else ben[key] = val;
+      lastField = { o: ben, k: key === 'notes' ? 'notes' : key };
+    } else {
+      if (key === 'kind') pol.kind = normKind(val);
+      else if (key === 'renews') { pol.renews = parseDate(val); if (!pol.renews && !/unknown/i.test(val)) pol.warn.push('Renewal date not understood: ' + val); }
+      else if (key === 'planYear') { pol.planYear = val; const py = parsePlanYear(val); if (py) { pol.planMonth = py.month; pol.planDay = py.day; pol.planSet = true; } }
+      else if (key === 'covers' || key === 'notes') pol[key].push(val);
+      else pol[key] = val;
+      lastField = { o: pol, k: key };
+    }
+  }
+  // Fill in what follows from the rest: benefits count from the plan year unless they say otherwise.
+  out.policies.forEach(p => {
+    if (!p.planSet && p.renews) { const d = keyDate(p.renews); p.planMonth = d.getMonth() + 1; p.planDay = Math.min(28, d.getDate()); }
+    p.benefits.forEach(b => { if (b.fromMonth == null) { b.fromMonth = p.planMonth; b.fromDay = p.planDay; } });
+    if (!p.benefits.length && ['medical', 'dental', 'vision'].includes(p.kind)) p.warn.push('No benefits listed');
+  });
+  return out;
+}
+
+// Turn a parsed policy into saved shape (new policy).
+function toPolicy(pp, today) {
+  return fixPolicy({
+    id: uid('p'), name: pp.name, kind: pp.kind, company: pp.company, planYear: pp.planYear, planMonth: pp.planMonth, planDay: pp.planDay,
+    renews: pp.renews, cost: pp.cost, deductible: pp.deductible, covers: pp.covers, phone: pp.phone, website: pp.website,
+    summary: pp.summary, notes: pp.notes, perks: pp.perks, created: today, updated: today,
+    benefits: pp.benefits.map(b => toBenefit(b, today))
+  });
+}
+function toBenefit(b, today) {
+  return fixBenefit({
+    id: uid('b'), name: b.name, every: b.every, fromMonth: b.fromMonth, fromDay: b.fromDay, times: b.times,
+    pay: b.pay, get: b.get, limit: b.limit, group: b.group, notes: b.notes,
+    uses: b.lastUsed ? [b.lastUsed] : [],
+    eligibleSeen: /^\s*(eligible|available|yes|ready)/i.test(b.status) ? today : ''
+  });
+}
+// Update an existing policy from an import: plan details replaced where the import gives them, used dates kept.
+function mergePolicy(old, pp, today) {
+  const p = fixPolicy(JSON.parse(JSON.stringify(old)));
+  ['kind', 'company', 'planYear', 'renews', 'cost', 'deductible', 'phone', 'website', 'summary'].forEach(k => { if (pp[k] && !(k === 'kind' && pp.kind === 'other')) p[k] = pp[k]; });
+  if (pp.planSet || pp.renews) { p.planMonth = pp.planMonth; p.planDay = pp.planDay; }
+  if (pp.covers.length) p.covers = pp.covers.slice();
+  if (pp.notes.length) p.notes = pp.notes.slice();
+  if (pp.perks.length) p.perks = pp.perks.slice();
+  const seen = new Set();
+  pp.benefits.forEach(nb => {
+    const ob = p.benefits.find(b => sameName(b.name, nb.name));
+    if (!ob) { p.benefits.push(toBenefit(nb, today)); return; }
+    seen.add(ob.id);
+    Object.assign(ob, { name: nb.name, every: nb.every, fromMonth: nb.fromMonth, fromDay: nb.fromDay, times: nb.times, stale: false });
+    ['pay', 'get', 'limit', 'group'].forEach(k => { ob[k] = nb[k] || ''; });
+    if (nb.notes.length) ob.notes = nb.notes.slice();
+    if (nb.lastUsed && !ob.uses.includes(nb.lastUsed)) ob.uses = ob.uses.concat(nb.lastUsed).sort();
+    if (/^\s*(eligible|available|yes|ready)/i.test(nb.status)) ob.eligibleSeen = today;
+  });
+  if (pp.benefits.length) p.benefits.forEach(b => { if (!seen.has(b.id) && !pp.benefits.some(nb => sameName(nb.name, b.name))) b.stale = true; });
+  p.updated = today;
+  return fixPolicy(p);
+}
+
+function aiInstructions() {
+  return [
+    'Turn my insurance or benefits documents into the exact format below so I can paste it into my insurance tracker.',
+    'I will give you a benefits summary, policy document, website page, screenshots or claim statements.',
+    '',
+    'Rules:',
+    '- Use plain, short words anyone understands: "You pay $15", not "copay applies". Explain jargon away.',
+    '- One POLICY block per policy, then one BENEFIT block for each thing I can use, then any PERK lines. Several policies are fine.',
+    '- A blank line between blocks. Put everything in one code block and nothing else in it.',
+    '- Dates as YYYY-MM-DD. Write unknown when the document does not say. Never guess a date.',
+    '- EVERY: how often a benefit can be used: 1 year, 2 years, 6 months, or as needed.',
+    '- COUNTS FROM: the month it resets, like January, or last use if it counts from the last time I used it.',
+    '- TIMES: how many uses per period, only when more than 1 (like 2 cleanings a year).',
+    '- CHOOSE ONE: give benefits that share one allowance the same group name (like contacts instead of glasses).',
+    '- STATUS: write eligible only if the document says I am eligible now.',
+    '- LAST USED: the latest date of service for that benefit from any claim history or statement I give you.',
+    '- PERK: a discount or extra, then | and when it applies: same day as <benefit> or <N> months after <benefit>.',
+    '- COVERS: one line per coverage amount (mainly for auto, home and life).',
+    '- KIND: one of medical, dental, vision, life, disability, accident, auto, home, renters, umbrella, pet, perks, other.',
+    '- Leave out member ID, policy, group and claim numbers, and my address and birth date.',
+    '- Leave out lines that do not apply. Skip ads and store promotions.',
+    '',
+    'POLICY: Vision',
+    'KIND: vision',
+    'COMPANY: Example Vision Co',
+    'PLAN YEAR: January 1',
+    'RENEWS: 2027-01-01',
+    'COST: $8.50 per paycheck',
+    'DEDUCTIBLE: none',
+    'PHONE: 800-555-0100',
+    'WEBSITE: example.com',
+    'SUMMARY: Yearly eye exam and glasses or contacts. Use network doctors; out of network pays back only part.',
+    'NOTE: Benefits do not apply at some online stores.',
+    '',
+    'BENEFIT: Eye exam',
+    'EVERY: 1 year',
+    'COUNTS FROM: January',
+    'YOU PAY: $15',
+    'YOU GET: Full eye exam',
+    'STATUS: eligible',
+    'LAST USED: unknown',
+    '',
+    'BENEFIT: Frames',
+    'EVERY: 2 years',
+    'COUNTS FROM: January',
+    'YOU PAY: $20 with lenses',
+    'LIMIT: $170 toward frames',
+    'CHOOSE ONE: eyewear',
+    '',
+    'BENEFIT: Contacts',
+    'EVERY: 1 year',
+    'COUNTS FROM: January',
+    'LIMIT: $170 toward contacts',
+    'CHOOSE ONE: eyewear',
+    '',
+    'BENEFIT: Medical eye visit',
+    'EVERY: as needed',
+    'YOU PAY: $20 per visit',
+    '',
+    'PERK: 20% off extra glasses | 12 months after Eye exam'
+  ].join('\n');
+}
+
+/* ---- 20-rules.js ---- */
+/* When can a benefit be used? Works it out from EVERY, COUNTS FROM, TIMES, the used dates and CHOOSE ONE groups.
+   Fixed periods reset on a set date (fromMonth/fromDay); rolling ones (fromMonth 0) count from the last use.
+   A benefit that runs every 2+ years with no known cycle start takes its cycle from the last use, or else assumes the
+   current cycle ends at the next reset (so it is never missed): that guess is flagged so the screen can say so. */
+
+const periodMonths = b => b.every.unit === 'year' ? b.every.n * 12 : b.every.n;
+
+// The fixed period holding day k: { start, end } (end is the first day of the next period).
+function fixedPeriod(b, k) {
+  const L = periodMonths(b);
+  let anchor = b.cycleStart;
+  let guess = false;
+  if (!anchor) {
+    // Latest reset date on or before k (or before the last use, which pins the cycle).
+    const ref = L > 12 && b.uses.length ? b.uses[b.uses.length - 1] : k;
+    const y = keyDate(ref).getFullYear();
+    anchor = ymd(y, b.fromMonth, b.fromDay);
+    if (anchor > ref) anchor = ymd(y - 1, b.fromMonth, b.fromDay);
+    if (L < 12) { while (addMonths(anchor, L) <= ref) anchor = addMonths(anchor, L); }
+    guess = L > 12 && !b.uses.length;
+    // Not knowing the cycle, assume it ends at the next reset: better to be told early than to miss it.
+    if (guess) anchor = addMonths(anchor, 12 - L);
+  }
+  let start = anchor;
+  while (start > k) start = addMonths(start, -L);
+  while (addMonths(start, L) <= k) start = addMonths(start, L);
+  return { start, end: addMonths(start, L), guess };
+}
+
+// Every used date that counts against this benefit: its own, plus others in its CHOOSE ONE group that fall in that
+// benefit's current period too.
+function usesFor(p, b) {
+  if (!b.group) return b.uses.slice();
+  const all = b.uses.slice();
+  p.benefits.forEach(o => {
+    if (o === b || !sameName(o.group, b.group) || o.every.unit === 'needed') return;
+    let inOwn = d => true;
+    if (o.fromMonth) { const per = fixedPeriod(o, ui.today); inOwn = d => d >= per.start && d < per.end; }
+    else { const from = addMonths(ui.today, -periodMonths(o)); inOwn = d => d > from; }
+    o.uses.forEach(d => { if (inOwn(d)) all.push(d); });
+  });
+  return all.sort();
+}
+
+/* Status of a benefit today:
+   state: 'anytime' (as needed), 'ready', 'used'
+   left: uses left this period; until: the day it resets (ready: use by the day before); next: eligible again on;
+   soon: ready and resets within the warning window; guess: the cycle is a guess; noRecord: no use known at all. */
+function benefitStatus(p, b) {
+  const today = ui.today;
+  if (b.every.unit === 'needed') return { state: 'anytime', left: Infinity };
+  const uses = usesFor(p, b);
+  const L = periodMonths(b);
+  if (b.fromMonth) {
+    const per = fixedPeriod(b, today);
+    const used = uses.filter(d => d >= per.start && d < per.end).length;
+    const left = Math.max(0, b.times - used);
+    const daysLeft = daysBetween(today, per.end);
+    if (left > 0) return { state: 'ready', left, until: per.end, soon: daysLeft <= state.settings.warnDays, guess: per.guess, noRecord: !b.uses.length && !b.eligibleSeen, period: per };
+    return { state: 'used', left: 0, next: per.end, last: b.uses[b.uses.length - 1] || '', viaGroup: !b.uses.some(d => d >= per.start && d < per.end), period: per };
+  }
+  // Rolling: each use comes back L months after it.
+  const from = addMonths(today, -L);
+  const inWin = uses.filter(d => d > from && d <= today);
+  const left = Math.max(0, b.times - inWin.length);
+  if (left > 0) return { state: 'ready', left, until: '', soon: false, noRecord: !b.uses.length && !b.eligibleSeen };
+  return { state: 'used', left: 0, next: addMonths(inWin[0], L), last: b.uses[b.uses.length - 1] || '', viaGroup: !b.uses.some(d => d > from && d <= today) };
+}
+
+const everyText = b => {
+  if (b.every.unit === 'needed') return 'Whenever needed';
+  const n = b.every.n, u = b.every.unit;
+  const base = u === 'year' ? (n === 1 ? 'Every year' : n === 2 ? 'Every other year' : 'Every ' + n + ' years') : (n === 1 ? 'Every month' : 'Every ' + n + ' months');
+  const t = b.times > 1 ? b.times + ' times, ' + base.toLowerCase() : base;
+  return t + (b.fromMonth ? ', resets ' + MONTHS[b.fromMonth - 1].slice(0, 3) + ' ' + b.fromDay : ', counted from last use');
+};
+
+// Perks running now: started by a use of the named benefit.
+function activePerks(p) {
+  const out = [];
+  p.perks.forEach(k => {
+    const b = p.benefits.find(x => sameName(x.name, k.benefit)) || p.benefits.find(x => k.benefit && x.name.toLowerCase().includes(k.benefit.toLowerCase()));
+    const last = b && b.uses[b.uses.length - 1];
+    if (!last) { out.push({ perk: k, b, waiting: true }); return; }
+    const end = k.months ? addMonths(last, k.months) : addMonths(last, 0);
+    const endDay = k.months ? end : last;
+    if (k.months ? ui.today < end : ui.today === last) out.push({ perk: k, b, until: endDay, sameDay: !k.months });
+    else out.push({ perk: k, b, waiting: true, expired: endDay });
+  });
+  return out;
+}
+
+// Next renewal, rolled forward a year at a time if the saved date has passed.
+function nextRenewal(p) {
+  if (!p.renews) return '';
+  let r = p.renews, i = 0;
+  while (r < ui.today && i++ < 50) r = addMonths(r, 12);
+  return r;
+}
+
+// Everything the screens need, in one pass.
+function overview() {
+  const ready = [], next = [];
+  state.policies.forEach(p => {
+    p.benefits.forEach(b => {
+      if (b.stale && !b.uses.length) return;
+      const s = benefitStatus(p, b);
+      if (s.state === 'ready') ready.push({ p, b, s });
+      else if (s.state === 'used') next.push({ type: 'benefit', date: s.next, p, b, s });
+    });
+    activePerks(p).forEach(a => { if (a.until) next.push({ type: 'perk', date: a.until, p, a }); });
+    const r = nextRenewal(p);
+    if (r) next.push({ type: 'renew', date: r, p });
+  });
+  ready.sort((x, y) => (y.s.soon - x.s.soon) || ((x.s.until || '9999') < (y.s.until || '9999') ? -1 : (x.s.until || '9999') > (y.s.until || '9999') ? 1 : 0) || x.p.name.localeCompare(y.p.name));
+  next.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
+  return { ready, next };
+}
+const readyCount = () => overview().ready.length;
+
+/* ---- 30-coming.js ---- */
+/* Coming up (main screen): Ready to use on the left (resetting soon first), Next up on the right (eligible again,
+   perks running out, renewals) in date order. Each list scrolls in its own box. */
+
+function whenReady(s) {
+  if (s.until) {
+    const lastDay = addMonths(s.until, 0), useBy = dayKey(new Date(keyDate(lastDay).getTime() - 864e5));
+    return `<b>Use by ${esc(fmtDate(useBy))}</b><span>resets ${esc(relDays(s.until))}</span>`;
+  }
+  return '<b>Ready now</b><span>no deadline</span>';
+}
+function benefitSub(b, s) {
+  const bits = [];
+  if (s && s.left > 1 && s.left !== Infinity) bits.push(s.left + ' left');
+  if (b.pay) bits.push('You pay ' + b.pay.replace(/^you pay\s*/i, ''));
+  if (b.limit) bits.push(b.limit);
+  if (!b.pay && !b.limit && b.get) bits.push(b.get);
+  return bits.join(' · ');
+}
+function readyRow(x) {
+  const { p, b, s } = x;
+  const flags = [];
+  if (s.noRecord) flags.push('<span class="flag" title="No use recorded. If you used it this period, right-click and pick Used on a date">no use recorded</span>');
+  if (b.group) flags.push(`<span class="flag" title="Shares one use per period with the other ${esc(b.group)} benefits: using one uses them all">pick one: ${esc(b.group)}</span>`);
+  if (s.guess) flags.push('<span class="flag" title="This benefit runs on a cycle of more than a year and its start isn\'t known. Right-click and pick Set cycle start to fix it">cycle not known</span>');
+  return `<div class="item ${s.soon ? 'soon' : ''}" tabindex="0" data-p="${p.id}" data-b="${b.id}">
+    ${kindTile(p.kind)}
+    <div class="it-main"><div class="it-name">${esc(b.name)} <span class="it-pol">${esc(p.name)}</span></div>
+      <div class="it-sub flex"><span class="txt">${esc(benefitSub(b, s))}</span>${flags.join('')}</div></div>
+    <div class="it-when">${whenReady(s)}</div>
+    <button class="quiet small used-btn" data-act="used" title="Mark used today (U)">Used it</button>
+  </div>`;
+}
+function nextRow(x) {
+  const d = `<div class="nx-date"><b>${esc(fmtDate(x.date))}</b><span>${esc(relDays(x.date))}</span></div>`;
+  if (x.type === 'benefit') return `<div class="nx" tabindex="0" data-p="${x.p.id}" data-b="${x.b.id}">${d}
+    ${kindTile(x.p.kind)}<div class="it-main"><div class="it-name">${esc(x.b.name)} <span class="it-pol">${esc(x.p.name)}</span></div>
+    <div class="it-sub">Eligible again${x.s.viaGroup && x.b.group ? ' · used your ' + esc(x.b.group) + ' allowance this period' : x.s.last ? ' · last used ' + esc(fmtDate(x.s.last, true)) : ''}</div></div></div>`;
+  if (x.type === 'perk') return `<div class="nx perk" tabindex="0" data-p="${x.p.id}">${d}
+    <span class="it-icon"><svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7"/></svg></span>
+    <div class="it-main"><div class="it-name">${esc(x.a.perk.what)} <span class="it-pol">${esc(x.p.name)}</span></div>
+    <div class="it-sub">${x.a.sameDay ? 'Today only, with your ' + esc(x.a.b ? x.a.b.name : 'visit') : 'Runs until this date, from your ' + esc(x.a.b ? x.a.b.name : 'visit')}</div></div></div>`;
+  const soon = daysBetween(ui.today, x.date) <= state.settings.warnDays;
+  return `<div class="nx renew ${soon ? 'soon' : ''}" tabindex="0" data-p="${x.p.id}">${d}
+    ${kindTile(x.p.kind)}<div class="it-main"><div class="it-name">${esc(x.p.name)} renews</div>
+    <div class="it-sub">${esc([x.p.company, x.p.cost].filter(Boolean).join(' · ') || 'Check the price and coverage before it renews')}</div></div></div>`;
+}
+
+function renderComing() {
+  const o = overview();
+  const soonN = o.ready.filter(x => x.s.soon).length;
+  $('readyCount').textContent = o.ready.length ? o.ready.length + (soonN ? ' · ' + soonN + ' resetting soon' : '') : '';
+  $('readyList').innerHTML = o.ready.length
+    ? (soonN ? '<div class="grp">Use before it resets</div>' : '') + o.ready.filter(x => x.s.soon).map(readyRow).join('')
+      + (soonN && o.ready.length > soonN ? '<div class="grp">Ready</div>' : '') + o.ready.filter(x => !x.s.soon).map(readyRow).join('')
+    : '<div class="tome-empty">Nothing to use right now. The list on the right shows when each benefit is ready again.</div>';
+  $('nextList').innerHTML = o.next.length ? o.next.map(nextRow).join('')
+    : '<div class="tome-empty">Nothing dated yet. Mark benefits used and add renewal dates to see what comes next.</div>';
+  $('viewSub').textContent = '';
+}
+
+function renderEmpty() {
+  $('viewEmpty').innerHTML = `<div class="welcome tome-card">
+    ${kindIcon('shield')}
+    <h2>Keep every policy and benefit in one place</h2>
+    <p class="sub">See what you can use now, what resets soon and when things renew, in plain words.</p>
+    <ol class="steps">
+      <li><b>Copy the instructions</b> and paste them into an AI chat.</li>
+      <li><b>Add your documents</b> to that chat: a benefits summary, website page, screenshots or claim statements.</li>
+      <li><b>Paste the answer</b> into Import policy and check it before saving.</li>
+    </ol>
+    <div class="tome-row center">
+      <button class="quiet" id="wCopy">Copy instructions for AI</button>
+      <button class="primary" id="wImport">Import policy</button>
+      <button class="quiet" id="wAdd">Add by hand</button>
+    </div>
+  </div>`;
+  $('wCopy').onclick = copyInstructions;
+  $('wImport').onclick = () => openImport('');
+  $('wAdd').onclick = () => openPolicyEdit(null);
+}
+function copyInstructions() { copyText(aiInstructions()); toast('Copied. Paste it into an AI chat with your documents, then paste the answer into Import policy'); }
+
+/* ---- marking used ---- */
+function markUsed(pid, bid, day) {
+  const { p, b } = findBenefit(pid, bid);
+  if (!b) return;
+  const d = day || ui.today;
+  change(() => {
+    const { b: bb } = findBenefit(pid, bid);
+    bb.uses = bb.uses.concat(d).sort();
+    bb.eligibleSeen = '';
+    bb.stale = false;
+  }, b.name + ' marked used' + (d === ui.today ? ' today' : ' on ' + fmtDate(d, true)));
+  const perk = p.perks.find(k => sameName(k.benefit, b.name) && k.months);
+  if (perk) setTimeout(() => toast('Perk started: ' + perk.what + ' until ' + fmtDate(addMonths(d, perk.months), true)), 2600);
+}
+function undoLastUse(pid, bid) {
+  const { b } = findBenefit(pid, bid);
+  if (!b || !b.uses.length) return;
+  const last = b.uses[b.uses.length - 1];
+  change(() => { const { b: bb } = findBenefit(pid, bid); bb.uses = bb.uses.filter((x, i, a) => i !== a.lastIndexOf(last)); }, 'Removed the use on ' + fmtDate(last, true));
+}
+function benefitMenu(ev, pid, bid) {
+  const { p, b } = findBenefit(pid, bid);
+  if (!b) return;
+  const items = [{ label: 'Used it today', action: () => markUsed(pid, bid) }];
+  items.push({ label: 'Used on a date...', action: () => openUsedOn(pid, bid) });
+  if (b.uses.length) items.push({ label: 'Remove last use (' + fmtDate(b.uses[b.uses.length - 1], true) + ')', action: () => undoLastUse(pid, bid) });
+  if (b.every.unit !== 'needed' && periodMonths(b) > 12 && b.fromMonth) items.push({ label: 'Set cycle start...', action: () => openBenefitEdit(pid, bid, 'cycle') });
+  items.push('-');
+  items.push({ label: 'Edit benefit...', action: () => openBenefitEdit(pid, bid) });
+  items.push({ label: 'Open policy', action: () => { ui.view = 'policies'; ui.sel = pid; render(); } });
+  items.push({ label: 'Copy details', action: () => { copyText(benefitText(p, b)); toast('Copied'); } });
+  items.push('-');
+  items.push({ label: 'Delete benefit', danger: true, confirm: true, action: () => deleteBenefit(pid, bid) });
+  showMenu(ev, items);
+}
+function benefitText(p, b) {
+  const s = benefitStatus(p, b);
+  return [p.name + ': ' + b.name, everyText(b), b.pay && 'You pay: ' + b.pay, b.get && 'You get: ' + b.get, b.limit && 'Limit: ' + b.limit,
+    s.state === 'ready' && s.until ? 'Use by ' + fmtDate(dayKey(new Date(keyDate(s.until) - 864e5)), true) : '',
+    s.state === 'used' ? 'Eligible again ' + fmtDate(s.next, true) : '', ...b.notes].filter(Boolean).join('\n');
+}
+function deleteBenefit(pid, bid) {
+  const { b } = findBenefit(pid, bid);
+  if (!b) return;
+  change(() => { const p = policyById(pid); p.benefits = p.benefits.filter(x => x.id !== bid); }, 'Deleted ' + b.name);
+}
+
+/* ---- 40-policies.js ---- */
+/* Policies: a list of policy cards on the left, the chosen policy on the right (summary, details, benefits with their
+   status, perks). Only the detail box scrolls, inside itself. */
+
+function policyStats(p) {
+  let ready = 0, soon = 0;
+  p.benefits.forEach(b => { const s = benefitStatus(p, b); if (s.state === 'ready') { ready++; if (s.soon) soon++; } });
+  return { ready, soon };
+}
+function renderPolicies() {
+  if (!policyById(ui.sel)) ui.sel = state.policies[0] ? state.policies[0].id : '';
+  $('polList').innerHTML = state.policies.map(p => {
+    const st = policyStats(p), r = nextRenewal(p);
+    return `<div class="pc ${p.id === ui.sel ? 'on' : ''}" tabindex="0" data-p="${p.id}">
+      ${kindTile(p.kind)}
+      <div class="it-main"><div class="it-name">${esc(p.name)}</div>
+        <div class="it-sub">${esc([KIND[p.kind].label, p.company].filter(Boolean).join(' · '))}</div></div>
+      <div class="pc-right">${st.ready ? `<span class="tome-chip ${st.soon ? 'soon' : 'ok'}" title="${st.ready} ready to use${st.soon ? ', ' + st.soon + ' resetting soon' : ''}">${st.ready} ready</span>` : ''}
+        ${r ? `<span class="sub" title="Renews ${esc(fmtDate(r, true))}">${esc(fmtDate(r))}</span>` : ''}</div>
+    </div>`;
+  }).join('') + `<button class="quiet add-pol" id="polAdd">+ Add policy</button>`;
+  $('polAdd').onclick = () => openPolicyEdit(null);
+  renderDetail();
+  $('viewSub').textContent = state.policies.length + (state.policies.length === 1 ? ' policy' : ' policies');
+}
+
+function infoCell(label, val, cls) { return val ? `<div class="info"><span>${esc(label)}</span><div class="${cls || ''}">${val}</div></div>` : ''; }
+function renderDetail() {
+  const p = policyById(ui.sel), box = $('polDetail');
+  if (!p) { box.innerHTML = '<div class="tome-empty">No policies yet.</div>'; return; }
+  const r = nextRenewal(p);
+  const web = p.website ? `<a href="#" data-act="web">${esc(p.website.replace(/^https?:\/\//, ''))}</a>` : '';
+  const phone = p.phone ? `<a href="#" data-act="phone" title="Copy">${esc(p.phone)}</a>` : '';
+  const perks = activePerks(p);
+  box.innerHTML = `<div class="pd-head">
+      ${kindTile(p.kind, 'pd-icon')}
+      <div class="pd-title"><h2>${esc(p.name)}</h2><div class="sub">${esc([KIND[p.kind].label, p.company].filter(Boolean).join(' · '))}</div></div>
+      <span class="grow"></span>
+      <button class="quiet small" data-act="edit">Edit</button>
+      <button class="icon-btn" data-act="more" title="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+    </div>
+    <div class="pd-body">
+      ${p.summary ? `<p class="pd-sum">${esc(p.summary)}</p>` : ''}
+      <div class="infos">
+        ${infoCell('Renews', r ? esc(fmtDate(r, true)) + ' <span class="sub">' + esc(relDays(r)) + '</span>' : '')}
+        ${infoCell('Plan year starts', p.planYear ? esc(p.planYear) : '')}
+        ${infoCell('Cost', esc(p.cost))}
+        ${infoCell('Deductible', esc(p.deductible))}
+        ${infoCell('Phone', phone)}
+        ${infoCell('Website', web)}
+        ${infoCell('Member info', p.memberInfo ? `<span class="mono">${esc(p.memberInfo)}</span> <a href="#" data-act="member" title="Copy">copy</a>` : '')}
+      </div>
+      ${p.covers.length ? `<div class="pd-sec"><h4>Coverage</h4><ul class="plain">${p.covers.map(c => '<li>' + esc(c) + '</li>').join('')}</ul></div>` : ''}
+      <div class="pd-sec"><h4>Benefits <span class="sub">${p.benefits.length || ''}</span><span class="grow"></span><button class="linkish" data-act="addben">+ Add benefit</button></h4>
+        ${p.benefits.length ? `<div class="bens">${p.benefits.map(b => benRow(p, b)).join('')}</div>` : '<p class="sub">No benefits listed. Add one for anything you can use on a schedule, like a yearly checkup.</p>'}
+      </div>
+      ${perks.length ? `<div class="pd-sec"><h4>Perks</h4><div class="perks">${perks.map(a => `<div class="perk-row ${a.until ? 'on' : ''}">
+          <b>${esc(a.perk.what)}</b><span class="sub">${a.until ? (a.sameDay ? 'today only' : 'until ' + esc(fmtDate(a.until, true))) : (a.perk.months ? a.perk.months + ' months after ' : 'same day as ') + esc(a.perk.benefit || 'a visit')}</span></div>`).join('')}</div></div>` : ''}
+      ${p.notes.length ? `<div class="pd-sec"><h4>Good to know</h4><ul class="plain">${p.notes.map(n => '<li>' + esc(n) + '</li>').join('')}</ul></div>` : ''}
+      ${p.updated ? `<p class="sub pd-foot">Updated ${esc(fmtDate(p.updated, true))}</p>` : ''}
+    </div>`;
+}
+function benRow(p, b) {
+  const s = benefitStatus(p, b);
+  let st;
+  if (s.state === 'anytime') st = '<span class="st any">Anytime</span>';
+  else if (s.state === 'ready') st = `<span class="st ${s.soon ? 'soon' : 'ok'}">${s.left > 1 ? s.left + ' left' : 'Ready'}</span><span class="sub">${s.until ? 'use by ' + esc(fmtDate(dayKey(new Date(keyDate(s.until) - 864e5)))) : 'no deadline'}</span>`;
+  else st = `<span class="st used">Used</span><span class="sub">again ${esc(fmtDate(s.next))}</span>`;
+  const last = b.uses[b.uses.length - 1];
+  return `<div class="ben ${b.stale ? 'stale' : ''}" tabindex="0" data-p="${p.id}" data-b="${b.id}">
+    <div class="ben-main"><div class="ben-name">${esc(b.name)}${b.group ? ` <span class="tome-chip" title="Shares one use with the other ${esc(b.group)} benefits">${esc(b.group)}</span>` : ''}${b.stale ? ' <span class="flag" title="Not in the last import. Delete it if it no longer applies">not in last import</span>' : ''}</div>
+      <div class="ben-sub">${esc([everyText(b), benefitSub(b, null)].filter(Boolean).join(' · '))}</div>
+      ${b.get && (b.pay || b.limit) ? `<div class="ben-sub">${esc(b.get)}</div>` : ''}
+      ${b.notes.length ? `<div class="ben-sub note">${esc(b.notes.join(' '))}</div>` : ''}</div>
+    <div class="ben-st">${st}${last ? `<span class="sub">last ${esc(fmtDate(last, true))}</span>` : ''}</div>
+    <button class="quiet small used-btn" data-act="used" title="Mark used today">Used it</button>
+  </div>`;
+}
+
+function policyMenu(ev, pid) {
+  const p = policyById(pid);
+  if (!p) return;
+  showMenu(ev, [
+    { label: 'Edit policy...', action: () => openPolicyEdit(pid) },
+    { label: 'Add benefit...', action: () => openBenefitEdit(pid, null) },
+    { label: 'Update from a document...', action: () => openImport('') },
+    { label: 'Copy summary', action: () => { copyText(policyText(p)); toast('Copied'); } },
+    p.website ? { label: 'Open website', action: () => openUrl(p.website) } : null,
+    '-',
+    { label: 'Delete policy', danger: true, confirm: true, action: () => deletePolicy(pid) }
+  ].filter(Boolean));
+}
+function policyText(p) {
+  return [p.name + (p.company ? ' (' + p.company + ')' : ''), p.summary, nextRenewal(p) && 'Renews ' + fmtDate(nextRenewal(p), true), p.cost && 'Cost: ' + p.cost,
+    p.deductible && 'Deductible: ' + p.deductible, p.phone && 'Phone: ' + p.phone, p.website && 'Website: ' + p.website, ...p.covers,
+    p.benefits.length ? '\nBenefits:' : '', ...p.benefits.map(b => '- ' + b.name + ': ' + [everyText(b), b.pay && 'you pay ' + b.pay, b.limit].filter(Boolean).join(', ')),
+    p.notes.length ? '\nGood to know:' : '', ...p.notes.map(n => '- ' + n)].filter(Boolean).join('\n');
+}
+function deletePolicy(pid) {
+  const p = policyById(pid);
+  if (!p) return;
+  change(() => { state.policies = state.policies.filter(x => x.id !== pid); if (ui.sel === pid) ui.sel = ''; }, 'Deleted ' + p.name);
+}
+
+/* ---- 50-windows.js ---- */
+/* Windows: Import policy, Used on a date, editing a policy or a benefit. Saves look things up by id in the current
+   state, so a sync from another tab while a window is open can't be lost. */
+
+let modalOnClose = null;
+const modalOpen = () => !$('backdrop').hidden;
+function openModal(title, body, foot, opts = {}) {
+  $('mTitle').textContent = title;
+  $('mBody').innerHTML = body;
+  $('mFoot').innerHTML = foot || '';
+  $('modal').className = 'modal ' + (opts.cls || '');
+  $('backdrop').hidden = false;
+  modalOnClose = opts.onClose || null;
+  setTimeout(() => { const f = $('mBody').querySelector('[data-focus]') || $('mBody').querySelector('input, textarea, select'); if (f) { f.focus(); if (f.select && f.tagName === 'INPUT' && f.type === 'text') f.select(); } }, 0);
+}
+function closeModal() {
+  if (!modalOpen()) return;
+  $('backdrop').hidden = true;
+  $('mBody').innerHTML = ''; $('mFoot').innerHTML = '';
+  const fn = modalOnClose; modalOnClose = null;
+  if (fn) fn();
+}
+
+/* ---- Import policy ---- */
+let imp = { parsed: null, mode: {} };
+function openImport(text) {
+  imp = { parsed: null, mode: {} };
+  openModal('Import policy', `<div class="imp">
+      <div class="imp-left">
+        <p class="sub imp-help">1. <button class="linkish" id="impCopy">Copy instructions for AI</button> and paste them into an AI chat.<br>
+          2. Add your benefits summary, policy, screenshots or claim statements to that chat.<br>3. Paste the answer here.</p>
+        <textarea id="impText" spellcheck="false" placeholder="POLICY: Vision&#10;KIND: vision&#10;RENEWS: 2027-01-01&#10;&#10;BENEFIT: Eye exam&#10;EVERY: 1 year&#10;..." data-focus></textarea>
+      </div>
+      <div class="imp-right" id="impPrev"><div class="tome-empty">What was read shows here.</div></div>
+    </div>`,
+    '<span class="sub" id="impCount"></span><span class="grow"></span><button class="quiet" id="impCancel">Cancel</button><button class="primary" id="impSave" disabled>Save</button>', { cls: 'wide' });
+  const ta = $('impText');
+  ta.value = text || '';
+  let t = null;
+  ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(readImport, 150); });
+  $('impCopy').onclick = copyInstructions;
+  $('impCancel').onclick = closeModal;
+  $('impSave').onclick = saveImport;
+  $('impPrev').addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]');
+    if (!b) return;
+    imp.mode[b.dataset.i] = b.dataset.mode;
+    drawImport();
+  });
+  readImport();
+}
+function readImport() {
+  const text = $('impText') ? $('impText').value : '';
+  imp.parsed = text.trim() ? parseImport(text) : null;
+  drawImport();
+}
+function existingFor(pp) { return state.policies.find(p => sameName(p.name, pp.name)) || null; }
+function drawImport() {
+  const box = $('impPrev'), r = imp.parsed;
+  if (!r || !r.policies.length) {
+    box.innerHTML = r ? '<div class="tome-empty">No POLICY line found. The answer should start with POLICY: and a name.</div>' : '<div class="tome-empty">What was read shows here.</div>';
+    $('impSave').disabled = true; $('impCount').textContent = '';
+    return;
+  }
+  box.innerHTML = r.policies.map((pp, i) => {
+    const ex = existingFor(pp), mode = imp.mode[i] || (ex ? 'update' : 'new');
+    const bens = pp.benefits.map(b => {
+      const fake = fixBenefit({ name: b.name, every: b.every, fromMonth: b.fromMonth, fromDay: b.fromDay, times: b.times });
+      return `<li><b>${esc(b.name)}</b> <span class="sub">${esc(everyText(fake))}${b.pay ? ' · you pay ' + esc(b.pay) : ''}${b.limit ? ' · ' + esc(b.limit) : ''}${b.lastUsed ? ' · last used ' + esc(fmtDate(b.lastUsed, true)) : ''}${/^\s*eligible/i.test(b.status) ? ' · eligible now' : ''}${b.group ? ' · choose one: ' + esc(b.group) : ''}</span></li>`;
+    }).join('');
+    return `<div class="ic ${ex ? 'dup' : ''}">
+      <div class="ic-head">${kindTile(pp.kind)}<div class="it-main"><div class="it-name">${esc(pp.name)}</div>
+        <div class="it-sub">${esc([KIND[pp.kind].label, pp.company, pp.renews && 'renews ' + fmtDate(pp.renews, true), pp.cost].filter(Boolean).join(' · '))}</div></div>
+        ${ex ? `<div class="seg"><button class="${mode === 'update' ? 'on' : ''}" data-i="${i}" data-mode="update" title="Replace the plan details and keep your used dates">Update existing</button><button class="${mode === 'new' ? 'on' : ''}" data-i="${i}" data-mode="new">Add as new</button></div>` : '<span class="tome-chip ok">New</span>'}</div>
+      ${pp.summary ? `<p class="ic-sum">${esc(pp.summary)}</p>` : ''}
+      ${pp.benefits.length ? `<ul class="ic-bens">${bens}</ul>` : ''}
+      ${pp.covers.length ? `<p class="sub">Coverage: ${esc(pp.covers.join('; '))}</p>` : ''}
+      ${pp.perks.length ? `<p class="sub">Perks: ${esc(pp.perks.map(k => k.what).join('; '))}</p>` : ''}
+      ${pp.notes.length ? `<p class="sub">${pp.notes.length} note${pp.notes.length > 1 ? 's' : ''}</p>` : ''}
+      ${pp.warn.length ? `<p class="ic-warn">${pp.warn.map(esc).join('<br>')}</p>` : ''}
+    </div>`;
+  }).join('') + (r.problems.length ? `<p class="ic-warn">${r.problems.map(esc).join('<br>')}</p>` : '');
+  const nb = r.policies.reduce((a, p) => a + p.benefits.length, 0);
+  $('impCount').textContent = r.policies.length + (r.policies.length === 1 ? ' policy' : ' policies') + ', ' + nb + (nb === 1 ? ' benefit' : ' benefits') + '. You can fix anything after saving.';
+  $('impSave').disabled = false;
+}
+function saveImport() {
+  const r = imp.parsed;
+  if (!r || !r.policies.length) return;
+  let firstId = '';
+  change(() => {
+    r.policies.forEach((pp, i) => {
+      const ex = existingFor(pp), mode = imp.mode[i] || (ex ? 'update' : 'new');
+      if (ex && mode === 'update') { const np = mergePolicy(ex, pp, ui.today); state.policies[state.policies.indexOf(ex)] = np; firstId = firstId || np.id; }
+      else { const np = toPolicy(pp, ui.today); state.policies.push(np); firstId = firstId || np.id; }
+    });
+  }, 'Saved ' + r.policies.length + (r.policies.length === 1 ? ' policy' : ' policies'));
+  closeModal();
+  ui.sel = firstId; render();
+}
+
+/* ---- Used on a date ---- */
+function openUsedOn(pid, bid) {
+  const { b } = findBenefit(pid, bid);
+  if (!b) return;
+  openModal('When did you use ' + b.name + '?', `<div class="field"><label for="uoDate">Date</label><input type="date" id="uoDate" value="${ui.today}" max="${ui.today}" data-focus></div>`,
+    '<span class="grow"></span><button class="quiet" id="uoCancel">Cancel</button><button class="primary" id="uoOk">Save</button>', { cls: 'small' });
+  $('uoCancel').onclick = closeModal;
+  const ok = () => { const v = $('uoDate').value; if (!isDate(v)) return; closeModal(); markUsed(pid, bid, v); };
+  $('uoOk').onclick = ok;
+  $('uoDate').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+}
+
+/* ---- Edit policy ---- */
+function openPolicyEdit(pid) {
+  const p = pid ? policyById(pid) : fixPolicy({ name: '', kind: 'other' });
+  if (!p) return;
+  const f = (id, label, val, ph, type) => `<label class="nf"><span>${label}</span><input type="${type || 'text'}" id="${id}" value="${esc(val)}" placeholder="${esc(ph || '')}"></label>`;
+  openModal(pid ? 'Edit ' + p.name : 'Add policy', `<div class="pe">
+      <div class="pe-row">${f('peName', 'Name', p.name, 'Vision')}
+        <label class="nf"><span>Kind</span><select id="peKind">${KINDS.map(k => `<option value="${k.k}" ${p.kind === k.k ? 'selected' : ''}>${k.label}</option>`).join('')}</select></label>
+        ${f('peCompany', 'Company', p.company)}</div>
+      <div class="pe-row">${f('peRenews', 'Renews', p.renews, '', 'date')}${f('pePlan', 'Plan year starts', p.planYear, 'January 1')}${f('peCost', 'Cost', p.cost, '$8.50 per paycheck')}</div>
+      <div class="pe-row">${f('peDed', 'Deductible', p.deductible)}${f('pePhone', 'Phone', p.phone)}${f('peWeb', 'Website', p.website)}</div>
+      ${f('peMember', 'Member info (kept only in this add-on)', p.memberInfo, 'Member ID, group number...')}
+      <label class="nf"><span>Summary</span><textarea id="peSum" rows="3">${esc(p.summary)}</textarea></label>
+      <div class="pe-row two"><label class="nf"><span>Coverage (one per line)</span><textarea id="peCovers" rows="3">${esc(p.covers.join('\n'))}</textarea></label>
+        <label class="nf"><span>Good to know (one per line)</span><textarea id="peNotes" rows="3">${esc(p.notes.join('\n'))}</textarea></label></div>
+    </div>`,
+    `${pid ? '<button class="quiet danger" id="peDel">Delete</button>' : ''}<span class="grow"></span><button class="quiet" id="peCancel">Cancel</button><button class="primary" id="peSave">Save</button>`, { cls: 'mid-h' });
+  $('peCancel').onclick = closeModal;
+  if (pid) $('peDel').onclick = () => { closeModal(); deletePolicy(pid); };
+  $('peSave').onclick = () => {
+    const name = $('peName').value.trim();
+    if (!name) { $('peName').focus(); toast('Give it a name'); return; }
+    const lines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+    const vals = { name, kind: $('peKind').value, company: $('peCompany').value.trim(), renews: isDate($('peRenews').value) ? $('peRenews').value : '',
+      planYear: $('pePlan').value.trim(), cost: $('peCost').value.trim(), deductible: $('peDed').value.trim(), phone: $('pePhone').value.trim(),
+      website: $('peWeb').value.trim(), memberInfo: $('peMember').value.trim(), summary: $('peSum').value.trim(), covers: lines('peCovers'), notes: lines('peNotes') };
+    const py = parsePlanYear(vals.planYear) || (vals.renews ? { month: keyDate(vals.renews).getMonth() + 1, day: Math.min(28, keyDate(vals.renews).getDate()) } : null);
+    if (py) { vals.planMonth = py.month; vals.planDay = py.day; }
+    closeModal();
+    if (pid) change(() => { const pp = policyById(pid); if (pp) Object.assign(pp, vals, { updated: ui.today }); }, 'Saved ' + name);
+    else { const np = fixPolicy(Object.assign({ id: uid('p'), created: ui.today, updated: ui.today }, vals)); change(() => { state.policies.push(np); }); ui.sel = np.id; ui.view = 'policies'; render(); toast('Added ' + name + '. Add its benefits next'); }
+  };
+}
+
+/* ---- Edit benefit ---- */
+function openBenefitEdit(pid, bid, focus) {
+  const p = policyById(pid);
+  if (!p) return;
+  const b = bid ? p.benefits.find(x => x.id === bid) : fixBenefit({ name: '', fromMonth: p.planMonth, fromDay: p.planDay });
+  if (!b) return;
+  const groups = [...new Set(p.benefits.map(x => x.group).filter(Boolean))];
+  openModal(bid ? 'Edit ' + b.name : 'Add benefit to ' + p.name, `<div class="pe">
+      <div class="pe-row"><label class="nf"><span>Name</span><input type="text" id="beName" value="${esc(b.name)}" placeholder="Eye exam" ${focus ? '' : 'data-focus'}></label>
+        <label class="nf"><span>How often</span><span class="be-every"><select id="beUnit">
+          <option value="year" ${b.every.unit === 'year' ? 'selected' : ''}>Every N years</option><option value="month" ${b.every.unit === 'month' ? 'selected' : ''}>Every N months</option><option value="needed" ${b.every.unit === 'needed' ? 'selected' : ''}>Whenever needed</option></select>
+          <input type="number" id="beN" min="1" value="${b.every.n}" title="N"></span></label>
+        <label class="nf"><span>Times per period</span><input type="number" id="beTimes" min="1" value="${b.times}"></label></div>
+      <div class="pe-row"><label class="nf"><span>Resets</span><select id="beFrom"><option value="0" ${b.fromMonth === 0 ? 'selected' : ''}>Counted from last use</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.fromMonth === i + 1 ? 'selected' : ''}>Every ${m}</option>`).join('')}</select></label>
+        <label class="nf"><span>Cycle start (for every 2+ years)</span><input type="date" id="beCycle" value="${b.cycleStart}" ${focus === 'cycle' ? 'data-focus' : ''} title="The first day of a cycle, if known. Leave empty to work it out from your last use"></label>
+        <label class="nf"><span>Choose one group</span><input type="text" id="beGroup" value="${esc(b.group)}" list="beGroups" placeholder="eyewear"><datalist id="beGroups">${groups.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label></div>
+      <div class="pe-row"><label class="nf"><span>You pay</span><input type="text" id="bePay" value="${esc(b.pay)}" placeholder="$15"></label>
+        <label class="nf"><span>Limit or allowance</span><input type="text" id="beLimit" value="${esc(b.limit)}" placeholder="$170"></label>
+        <label class="nf"><span>You get</span><input type="text" id="beGet" value="${esc(b.get)}"></label></div>
+      <label class="nf"><span>Notes (one per line)</span><textarea id="beNotes" rows="2">${esc(b.notes.join('\n'))}</textarea></label>
+      <div class="nf"><span>Used on</span><div class="uses" id="beUses"></div></div>
+    </div>`,
+    `${bid ? '<button class="quiet danger" id="beDel">Delete</button>' : ''}<span class="grow"></span><button class="quiet" id="beCancel">Cancel</button><button class="primary" id="beSave">Save</button>`, { cls: 'mid-h' });
+  let uses = b.uses.slice();
+  const drawUses = () => {
+    $('beUses').innerHTML = uses.map((d, i) => `<span class="tome-chip use">${esc(fmtDate(d, true))}<button class="x" data-i="${i}" title="Remove">x</button></span>`).join('')
+      + `<input type="date" id="beAddUse" max="${ui.today}" title="Add a date it was used">`;
+    $('beAddUse').onchange = e => { const v = e.target.value; if (isDate(v) && !uses.includes(v)) { uses = uses.concat(v).sort(); drawUses(); } };
+  };
+  $('beUses').addEventListener('click', e => { const x = e.target.closest('.x'); if (x) { uses.splice(+x.dataset.i, 1); drawUses(); } });
+  drawUses();
+  const sync = () => { const need = $('beUnit').value === 'needed'; ['beN', 'beTimes', 'beFrom', 'beCycle'].forEach(id => { $(id).disabled = need; }); };
+  $('beUnit').onchange = sync; sync();
+  $('beCancel').onclick = closeModal;
+  if (bid) $('beDel').onclick = () => { closeModal(); deleteBenefit(pid, bid); };
+  $('beSave').onclick = () => {
+    const name = $('beName').value.trim();
+    if (!name) { $('beName').focus(); toast('Give it a name'); return; }
+    const vals = { name, every: { n: Math.max(1, parseInt($('beN').value, 10) || 1), unit: $('beUnit').value }, times: Math.max(1, parseInt($('beTimes').value, 10) || 1),
+      fromMonth: parseInt($('beFrom').value, 10) || 0, cycleStart: isDate($('beCycle').value) ? $('beCycle').value : '', group: $('beGroup').value.trim(),
+      pay: $('bePay').value.trim(), limit: $('beLimit').value.trim(), get: $('beGet').value.trim(),
+      notes: $('beNotes').value.split('\n').map(s => s.trim()).filter(Boolean), uses: uses.slice(), stale: false };
+    if (vals.cycleStart) vals.fromDay = Math.min(28, keyDate(vals.cycleStart).getDate()), vals.fromMonth = vals.fromMonth || keyDate(vals.cycleStart).getMonth() + 1;
+    closeModal();
+    change(() => {
+      const pp = policyById(pid);
+      if (!pp) return;
+      if (bid) { const bb = pp.benefits.find(x => x.id === bid); if (bb) Object.assign(bb, vals); }
+      else pp.benefits.push(fixBenefit(Object.assign({ id: uid('b'), fromDay: pp.planDay }, vals)));
+      pp.updated = ui.today;
+    }, 'Saved ' + name);
+  };
+}
+
+/* ---- 60-settings.js ---- */
+/* Settings (Tome's gear via tome.onSettings), What's new, updates from inside the add-on, export. */
+
+function openSettings() {
+  openModal('Settings', `<div class="st">
+      <label class="check"><input type="checkbox" id="stBar" ${state.settings.barPill ? 'checked' : ''}> Show how many benefits are ready to use in the top bar</label>
+      <label class="nf st-warn"><span>Warn when a benefit resets within</span><select id="stWarn">${[30, 60, 90].map(n => `<option value="${n}" ${state.settings.warnDays === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></label>
+      <div class="st-sec"><div class="p-title">Adding policies</div>
+        <p class="sub">Copy the instructions, paste them into an AI chat with your documents, then paste the answer into Import policy.</p>
+        <button class="quiet" id="stCopy">Copy instructions for AI</button></div>
+      <div class="st-sec"><div class="p-title">Version ${esc(ADDON.version)}</div><div class="tome-row" id="stUpd"></div></div>
+    </div>`,
+    '<button class="quiet" id="stAi">Make changes to this add-on</button><button class="quiet" id="stNew">What\'s new</button><button class="quiet" id="stExport">Export data</button><span class="grow"></span><button class="primary" id="stDone">Done</button>', { cls: 'set' });
+  $('stBar').onchange = e => { state.settings.barPill = e.target.checked; save(); render(); };
+  $('stWarn').onchange = e => { state.settings.warnDays = Number(e.target.value); save(); render(); };
+  $('stCopy').onclick = copyInstructions;
+  $('stAi').onclick = copyForAi;
+  $('stNew').onclick = () => openWhatsNew();
+  $('stExport').onclick = exportData;
+  $('stDone').onclick = closeModal;
+  checkUpdates();
+}
+async function copyForAi() {
+  try {
+    if (hasTome && typeof tome.aiPack === 'function') { copyText(await tome.aiPack()); toast('Copied. Paste it into a new AI chat and say what to change'); }
+    else { copyText(ADDON.spec || 'My Insurance add-on for Tome'); toast('Copied the description. Paste it into a new AI chat'); }
+  } catch (e) { toast('Could not copy: ' + e.message); }
+}
+function exportData() {
+  if (hasTome && tome.download) { tome.download('my-insurance-' + ui.today + '.json', JSON.stringify(state, null, 2), 'application/json'); toast('Exported'); }
+}
+const hasUpdate = () => hasTome && !isPreview && tome.update && typeof tome.update.check === 'function';
+async function checkUpdates() {
+  const box = $('stUpd');
+  if (!hasUpdate()) { box.innerHTML = '<span class="sub">This version of Tome can\'t update add-ons from inside them yet.</span>'; return; }
+  box.innerHTML = '<span class="sub">Checking for updates...</span>';
+  try {
+    const r = await tome.update.check();
+    if ($('stUpd') !== box) return;
+    if (!r) { box.innerHTML = '<span class="sub">This copy was installed from a file or a folder, so there is nowhere to check.</span>'; return; }
+    if (!r.canUpdate || !newer(r.latest, r.current)) { box.innerHTML = '<span class="sub">You have the latest version.</span>'; return; }
+    box.innerHTML = `<button class="primary" id="stInstall">Update to ${esc(r.latest)}</button>${r.notes && r.notes.length ? `<ul class="wn-list">${r.notes.map(n => '<li>' + esc(n) + '</li>').join('')}</ul>` : ''}`;
+    $('stInstall').onclick = installUpdate;
+  } catch (e) { box.innerHTML = '<span class="sub">' + esc((e && e.message) || 'Could not check') + '</span>'; }
+}
+async function installUpdate() {
+  const btn = $('stInstall') || $('updGo');
+  if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
+  try { await tome.update.install(); }
+  catch (e) { toast((e && e.message) || 'Could not update'); if (btn) { btn.disabled = false; btn.textContent = 'Try again'; } }
+}
+function watchUpdates() {
+  if (!hasUpdate() || typeof tome.update.onAvailable !== 'function') return;
+  tome.update.onAvailable(u => {
+    const n = $('updNote');
+    n.innerHTML = `<span>Version ${esc(u.latest)} is ready.</span><button class="quiet small" id="updGo">Update to ${esc(u.latest)}</button><button class="icon-btn" id="updX" title="Later"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+    n.hidden = false;
+    $('updGo').onclick = installUpdate;
+    $('updX').onclick = () => { n.hidden = true; };
+  });
+}
+
+/* What's new: shown once after an update (never on first install or in a preview), and any time from Settings.
+   ADDON comes from CHANGES.md at build time. */
+const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+function openWhatsNew(since) {
+  const all = ADDON.changes || [];
+  const pick = since ? all.filter(c => newer(c.version, since)) : all.slice(0, 2);
+  const html = (pick.length ? pick : all.slice(0, 1)).map(c => `<h4 class="wn-head">${esc(c.version)}${c.date ? ' <span class="sub">' + esc(c.date) + '</span>' : ''}</h4>
+    <ul class="wn-list">${c.lines.map(l => '<li>' + esc(l) + '</li>').join('')}</ul>`).join('');
+  openModal("What's new in My Insurance", '<div class="wn">' + (html || '<p>No notes for this version.</p>') + '</div>', '<span class="grow"></span><button class="primary" id="wnOk">Got it</button>');
+  $('wnOk').onclick = closeModal;
+}
+function maybeWhatsNew() {
+  if (isPreview) return;
+  const seen = state.seenVersion;
+  if (seen === ADDON.version) return;
+  const upgraded = !!seen && newer(ADDON.version, seen);
+  state.seenVersion = ADDON.version;
+  save();
+  if (upgraded && (ADDON.changes || []).length) openWhatsNew(seen);
+}
+
+/* ---- 90-init.js ---- */
+/* Start up: load saved data, draw, wire the controls and keys, and keep up with other tabs and midnight. */
+
+function render() {
+  if (!state) return;
+  const empty = !state.policies.length;
+  const v = empty ? 'empty' : ui.view;
+  $('viewEmpty').hidden = v !== 'empty';
+  $('viewComing').hidden = v !== 'coming';
+  $('viewPolicies').hidden = v !== 'policies';
+  $('viewTitle').textContent = v === 'policies' ? 'Policies' : v === 'coming' ? 'Coming up' : 'My Insurance';
+  $('btnAdd').hidden = empty;
+  if (v === 'empty') { renderEmpty(); $('viewSub').textContent = ''; }
+  else if (v === 'coming') renderComing();
+  else renderPolicies();
+  updateBar();
+}
+function updateBar() {
+  const pills = state.policies.length ? [
+    { id: 'coming', label: 'Coming up', on: ui.view === 'coming', title: 'What you can use now and what comes next' },
+    { id: 'policies', label: 'Policies', on: ui.view === 'policies', title: 'Every policy and its benefits' }] : [];
+  if (state.settings.barPill && state.policies.length) {
+    const o = overview(), n = o.ready.filter(x => x.s.until).length, soon = o.ready.filter(x => x.s.soon).length;
+    if (n) pills.push({ id: 'ready', label: n + ' ready', title: n + ' benefits ready to use' + (soon ? ', ' + soon + ' resetting soon' : '') + '. Right-click to hide' });
+  }
+  if (hasBar) { tome.bar.set(pills); $('fallbackNav').hidden = true; return; }
+  const nav = $('fallbackNav');
+  nav.hidden = !pills.length;
+  nav.innerHTML = pills.map(p => `<button class="tab ${p.on ? 'on' : ''} ${p.id === 'ready' ? 'info' : ''}" data-id="${p.id}" title="${esc(p.title)}">${esc(p.label)}</button>`).join('');
+  nav.querySelectorAll('button').forEach(b => { b.onclick = () => barPick(b.dataset.id); });
+}
+function barPick(id) { ui.view = id === 'policies' ? 'policies' : 'coming'; render(); }
+
+/* ---- controls ---- */
+$('btnImport').onclick = () => openImport('');
+$('btnAdd').onclick = () => openPolicyEdit(null);
+$('btnSettings').onclick = () => openSettings();
+$('mClose').onclick = closeModal;
+$('backdrop').addEventListener('mousedown', e => { if (e.target === $('backdrop')) closeModal(); });
+
+// Benefit rows (Coming up and the policy detail) share one set of handlers.
+function onBenefitClick(e) {
+  const row = e.target.closest('[data-b]');
+  if (row) {
+    if (e.target.closest('[data-act="used"]')) { markUsed(row.dataset.p, row.dataset.b); return; }
+    if (row.classList.contains('nx') || row.classList.contains('item')) { ui.view = 'policies'; ui.sel = row.dataset.p; render(); return; }
+    openBenefitEdit(row.dataset.p, row.dataset.b);
+    return;
+  }
+  const pr = e.target.closest('.nx[data-p]');
+  if (pr) { ui.view = 'policies'; ui.sel = pr.dataset.p; render(); }
+}
+function onBenefitMenu(e) {
+  const row = e.target.closest('[data-b]');
+  if (row) { benefitMenu(e, row.dataset.p, row.dataset.b); return; }
+  const pr = e.target.closest('.nx[data-p]');
+  if (pr) policyMenu(e, pr.dataset.p);
+}
+function onRowKey(e) {
+  const row = e.target.closest('[data-p]');
+  if (!row || e.target !== row) return;
+  if (e.key === 'Enter') { e.preventDefault(); row.click(); }
+  else if ((e.key === 'u' || e.key === 'U') && row.dataset.b) { e.preventDefault(); markUsed(row.dataset.p, row.dataset.b); }
+  else if (e.key === 'Delete' && row.dataset.b && row.classList.contains('ben')) { e.preventDefault(); deleteBenefit(row.dataset.p, row.dataset.b); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const all = [...row.parentElement.querySelectorAll(':scope > [tabindex="0"]')], i = all.indexOf(row);
+    const n = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (n) n.focus();
+  }
+}
+['readyList', 'nextList', 'polDetail'].forEach(id => {
+  $(id).addEventListener('click', onBenefitClick);
+  $(id).addEventListener('contextmenu', onBenefitMenu);
+  $(id).addEventListener('keydown', onRowKey);
+});
+$('polDetail').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (!a || a.closest('[data-b]')) return;
+  e.preventDefault();
+  const p = policyById(ui.sel);
+  if (!p) return;
+  const act = a.dataset.act;
+  if (act === 'edit') openPolicyEdit(p.id);
+  else if (act === 'more') { const r = a.getBoundingClientRect(); policyMenu({ clientX: r.left, clientY: r.bottom, preventDefault() {}, target: a, x: r.left, y: r.bottom, __xy: true }, p.id); }
+  else if (act === 'addben') openBenefitEdit(p.id, null);
+  else if (act === 'web') openUrl(p.website);
+  else if (act === 'phone') { copyText(p.phone); toast('Phone number copied'); }
+  else if (act === 'member') { copyText(p.memberInfo); toast('Member info copied'); }
+});
+$('polList').addEventListener('click', e => { const c = e.target.closest('.pc'); if (c) { ui.sel = c.dataset.p; renderPolicies(); } });
+$('polList').addEventListener('contextmenu', e => { const c = e.target.closest('.pc'); if (c) policyMenu(e, c.dataset.p); });
+$('polList').addEventListener('keydown', e => {
+  const c = e.target.closest('.pc');
+  if (!c) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const all = [...$('polList').querySelectorAll('.pc')], i = all.indexOf(c), n = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (n) { ui.sel = n.dataset.p; renderPolicies(); const m = $('polList').querySelector('.pc[data-p="' + ui.sel + '"]'); if (m) m.focus(); }
+  } else if (e.key === 'Enter') { e.preventDefault(); openPolicyEdit(c.dataset.p); }
+  else if (e.key === 'Delete') { e.preventDefault(); deletePolicy(c.dataset.p); }
+});
+
+document.addEventListener('keydown', e => {
+  if (modalOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { const p = $('mFoot').querySelector('.primary:not(:disabled)'); if (p) { e.preventDefault(); p.click(); } }
+    return;
+  }
+  const t = e.target, tag = (t && t.tagName) || '';
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '1') barPick('coming');
+  else if (e.key === '2') barPick('policies');
+  else if (e.key === 'i' || e.key === 'I') openImport('');
+});
+
+// Paste a chat's answer anywhere to import it.
+document.addEventListener('paste', e => {
+  if (modalOpen()) return;
+  const t = e.target;
+  if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+  const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+  if (looksLikeInsurance(text)) { e.preventDefault(); openImport(text); }
+});
+
+/* ---- start ---- */
+async function init() {
+  ui.today = dayKey();
+  let saved = null;
+  try { saved = hasTome && tome.data ? await tome.data.get() : null; } catch (e) { saved = null; }
+  state = load(saved);
+  render();
+  if (hasTome && tome.data && typeof tome.data.onChange === 'function') tome.data.onChange(v => { state = load(v); render(); if (modalOpen() && imp.parsed) drawImport(); });
+  if (hasBar && typeof tome.bar.onPick === 'function') tome.bar.onPick(p => {
+    if (p.menu && p.id === 'ready') { tome.menu(p.x, p.y, [{ label: 'Hide ready count', action: () => { state.settings.barPill = false; save(); render(); } }]); return; }
+    if (!p.menu) barPick(p.id);
+  });
+  if (hasTome && typeof tome.onSettings === 'function') {
+    tome.onSettings(() => { if (!modalOpen()) openSettings(); });
+    $('btnSettings').hidden = true;
+  }
+  maybeWhatsNew();
+  watchUpdates();
+  // A new day at midnight changes what is ready.
+  setInterval(() => { const k = dayKey(); if (k !== ui.today) { ui.today = k; render(); } }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { const k = dayKey(); if (k !== ui.today) { ui.today = k; render(); } } });
+}
+init();
+// Test hook, only with the stand-in kit (tools/kit-mock.js), never inside Tome.
+if (hasTome && tome.mock) window.__mi = { get state() { return state; }, barPick, markUsed, benefitStatus, activePerks, openBenefitEdit, openPolicyEdit, openSettings, parseImport };
+
+})();
+</script>
+</body>
+</html>

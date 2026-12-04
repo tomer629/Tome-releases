@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-04T18:18:15.178Z",
+ "updatedAt": "2026-12-04T18:20:22.144Z",
  "items": [
   {
    "id": "countdowns",
@@ -25,6 +25,22 @@
    "icon": "<svg viewBox=\"0 0 48 48\"><path d=\"M6 34l10-10 8 7 14-17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M30 14h8v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"6\" y1=\"41\" x2=\"42\" y2=\"41\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
    "file": "stocks-hub.html",
    "unlisted": true
+  },
+  {
+   "id": "my-insurance",
+   "name": "My Insurance",
+   "version": "0.4",
+   "description": "Your policies and benefits in plain words: what you can use now, what resets soon and when things renew.",
+   "icon": "<svg viewBox=\"0 0 48 48\"><path d=\"M24 6l15 6v11c0 9.5-6.5 16-15 19-8.5-3-15-9.5-15-19V12z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M17 24l5 5 9-10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+   "file": "my-insurance.html"
+  },
+  {
+   "id": "nutrition",
+   "name": "Nutrition",
+   "version": "0.5",
+   "description": "Fast food log: type or click what you ate and see calories, protein, carbs and fat against your goals.",
+   "icon": "<svg viewBox=\"0 0 48 48\"><path d=\"M24 15c-3-3-12-4-14 5s4 22 9 22c2 0 3-1 5-1s3 1 5 1c5 0 11-13 9-22s-11-8-14-5z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M24 15c0-4 2-7 6-9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+   "file": "nutrition.html"
   },
   {
    "id": "recipes",

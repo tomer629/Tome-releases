@@ -3,5 +3,7 @@
  "habits": "tome",
  "recipes": "tome",
  "time-blocks": "tome",
+ "my-insurance": "tome-addons",
+ "nutrition": "tome-addons",
  "stocks-hub": "tome-addons"
 }
