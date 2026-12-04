@@ -5,7 +5,7 @@
 {
   "id": "stocks-hub",
   "name": "Investing",
-  "version": "0.9",
+  "version": "0.10",
   "api": 1,
   "description": "Personal investing dashboard: stocks, ETFs, funds and hand-entered accounts, with full exposure, thesis health and exit planning.",
   "icon": "\u003csvg viewBox=\"0 0 48 48\">\u003cpath d=\"M6 34l10-10 8 7 14-17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003cpath d=\"M30 14h8v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003cline x1=\"6\" y1=\"41\" x2=\"42\" y2=\"41\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\u003c/svg>"
@@ -926,6 +926,18 @@
 .across-table td:first-child { line-height: 1.3; }
 .mini-table tr.via-row td:not(.held) { color: var(--muted); }
 
+/* 0.10: update holdings of many funds */
+.mh-text { width: 100%; font-family: var(--mono); font-size: calc(12px * var(--fs)); margin-top: 8px; resize: vertical; }
+.mh-prev { margin-top: 8px; max-height: min(32vh, 240px); overflow: auto; }
+.mh-prev .mh-none { padding: 6px 2px; }
+.mh-table td { padding: 4px 6px; white-space: nowrap; }
+.mh-table td:nth-child(4) { white-space: normal; }
+.modal-foot .grow { flex: 1; }
+.pc-via .badge { font-size: calc(10px * var(--fs)); padding: 1px 6px; margin-left: 4px; text-transform: none; }
+.modal-foot .mh-btn { white-space: nowrap; }
+#btnMassEtf, #btnRefEtf { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.mh-count { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--soon-soft); color: var(--soon); font-weight: 700; font-size: calc(11px * var(--fs)); }
+
 </style>
 </head>
 <body>
@@ -965,7 +977,7 @@
 
 <script>
 (function () {
-const ADDON = {"version":"0.9","changes":[{"version":"0.9","date":"2026-12-04","lines":["401(k) funds from your import can now count toward each stock. Right-click one on the ETFs tab, Looks like, and pick an ETF that holds about the same (VOO for an S&P 500 fund). Investing suggests one from the fund's name, shown as \"looks like VOO?\" until you confirm it, then gets its holdings.","Share classes of one company count together: GOOG and GOOGL show as one company in Full exposure, look-through and each stock's accounts. The same for BRK.B and BRK.A.","Each stock's accounts table has a Held as column: Shares for what you own, or the fund and its weight, with an estimated share count.","The amounts on the stock list line up from card to card: value, gain, percent and today each in their own column."]},{"version":"0.8","date":"2026-12-04","lines":["Needs Tome 1.51 or newer to update from here; older Tome just shows the version.","Settings shows the version and checks for updates by itself when it opens. When one is ready, Update to (version) shows what's new in it, then updates. Tome copies your data first and only switches over if the new version opens cleanly. Thomas asked for this 2026-12-04.","When Tome knows of a newer version, a small notice under the top bar offers to update now or later."]},{"version":"0.7","date":"2026-11-26","lines":["Needs Tome 1.47.0 or newer for the settings button in the top bar; older Tome keeps it in the add-on.","Stocks Hub is now called Investing. Your positions, notes and settings carry over.","Amounts show in whole dollars. Per-share prices and average cost keep their cents.","The stock list is wider with shorter cards, so more fit on the screen.","Direct or Full exposure above the list: Full exposure shows each stock once, with everything you hold of it, across your accounts and inside your ETFs and funds.","Add an account by hand, like a 401(k) at another provider: click + Account at the end of the account list. Type in each fund, or paste a list. Copy instructions for AI makes an AI chat turn your statement into that list.","A fund can look like a common ETF (a stand-in, like VOO for an S&P 500 fund) or have its holdings pasted, so it counts in Full exposure and look-through.","Save the plan website and a link for any fund. Funds not updated in 90 days are highlighted and a reminder shows at the top (change the days in Settings, Limits and reminders).","With Tome 1.47 the settings button sits at the top right of Tome's bar, beside the lightbulb."]}],"spec":"# Investing\n\nNamed Stocks Hub until 0.7 (2026-11-26). Add-on id `stocks-hub` (never changes). Kept in a private repo (tomer629/Tome-Addons) with its source split into files under `stocks-hub/src/` and built into the single installed file. Working in a chat without the repo: describe changes, or return the whole updated file with a higher version (0.x) and the same id; Thomas has it merged into the source.\n\nA personal dashboard for stocks, ETFs, funds and net worth, fed by a positions CSV exported from the brokerage, plus accounts entered by hand. Built to match the brokerage's All accounts total to the cent, while keeping internet calls few (it also runs on a work PC).\n\nDecisions and ideas: `BACKLOG.md`. Versions: `CHANGES.md`. Needs Tome 1.39+ to sync between PCs, 1.40+ to update by itself, 1.47+ for its settings gear in Tome's bar (tome.onSettings; older Tome shows the gear in the add-on). Amounts show in whole dollars (fmtMoney); per-share prices and average cost keep cents (fmtPrice).\n\n## Views (pills in Tome's bar, with an in-page fallback)\n\n| View | What it shows |\n|---|---|\n| Positions | Individual stocks: two-line cards in a wide list (value, gain or loss, weight and status, account, today; right-click for more), a Direct / Full exposure switch (Full: one card per company (share classes like GOOG and GOOGL count together, coKey) with every account plus what ETFs and funds hold, settings.exposure), detail on the right: price chart, across-accounts card (Account, Held as, Shares, Avg cost, Value, P&L: direct shares of any share class, and each fund holding the company with its weight and an estimated share count), thesis checklist, exit strategy, decision log, trim and target planner, earnings and news, research links |\n| ETFs | ETFs and funds, overlap between them and look-through holdings. Funds with no ticker to look up (401(k) funds known by a CUSIP, hand-entered funds) get holdings from a stand-in ETF (position field standIn; right-click, Looks like; a guess from the name shows as \"looks like VOO?\" until confirmed; standInNone marks \"no stand-in\") or pasted holdings |\n| Overview | Value over time, allocation donuts, today's movers, tax-loss candidates, total net worth with manual assets |\n| Watchlist | Stocks being watched |\n| Closed | Closed positions and lessons |\n| Options | Open options from the last import |\n\nSettings window, five tabs: Prices and calls (keys, refresh, call limit), Display, Limits and reminders, Backup and links, For AI (Make changes to this add-on, Copy description, Copy code). Also What's new, and in the footer the version with an update check that runs when Settings opens (tome.update, Tome 1.51+); Update to x.y opens a window with its notes. A notice under the bar when Tome knows of a newer version.\n\n## Getting data in\n\n- Drop or choose the CSV anywhere on the page. Re-imports update shares, cost and price and keep notes; positions missing from the import are offered to move to Closed.\n- Prices: the CSV's own prices, then optional refreshes from free quote services with the person's own keys (or a custom quote address), within a daily call limit. Auto refresh every few hours, market hours only by default.\n- A reminder bar when there's been no import for a week (adjustable), or else when hand-entered funds are out of date.\n- Hand-entered accounts (+ Account at the end of the account pills; right-click one to edit or delete): a window with the account name, type, plan website and a table of funds (name, ticker or ID, stand-in ETF, shares, price, value, cost, updated, link). Import list takes a CSV (`Type,Account,Fund,Ticker,StandIn,Shares,Price,Value,Cost,Link,AsOf,Symbol,Weight`; holding rows give a fund's top holdings); Copy instructions for AI copies how to make that CSV from a statement. Funds are never quoted from the internet; one not updated in settings.manualStaleDays (90) is amber, twice that red.\n\n## Saved data (tome.data)\n\nOne object, `version: 1`:\n\n```\npositions[]      { id, ticker, name, account, shares, avgCost, currentPrice, sector, tags[], isEtf, expenseRatio,\n                   thesis[{ id, text, checked }], exitStrategy, decisionLog[{ id, date, note }], lastReviewed,\n                   manualStatus, netOptionPremium, ... }\n                 hand-entered funds also: manual: true, standIn, link, updatedAt (YYYY-MM-DD); ticker is M_\u003cNAME> when it has none\nsettings.manualAccounts { \u003caccount name>: { link } }   hand-entered accounts (settings sync, so no Tome change)\netfCache[\"M:\u003cTICKER or NAME>\"]  holdings pasted for a hand-entered fund\nwatchlist[], closed[]\nmanualAssets[]   { id, name, category, value, owed, updatedAt, notes }\nsnapshots[]      { date, total, invested, cash, options, manual, byAccount, prices }   value over time, one per day\ncashByAccount, openOptionsByAccount, openOptions[], accountKinds, lastImport, etfCache, lastQuoteRefresh\napi              { day, finnhub, av }   call counter (per PC)\ncache            { chart, news, earn }  saved charts and news (per PC)\nremindSnooze\nsettings         keys, refresh and limits, weightBase, fontSize, netWorthInBar, researchLinks[]\n```\n\nSync (Tome's js/sync-stocks.js) merges each position, watchlist item, closed trade and manual asset field by field; the call counter, auto refresh settings, saved charts and news, and the reminder snooze stay on each PC. A new field in a list record syncs by itself; a new top-level field needs a Tome change.\n\n## Kit calls used\n\ntome.data, tome.bar, tome.menu, tome.toast, tome.open, tome.copy, tome.download, tome.preview (no calls in a preview), tome.about (this file, sent by the build), tome.code and tome.aiPack (For AI, Tome 1.43+).\n\n## Source\n\n`src/js/` in load order: 00-core (state, helpers, numbers), 10-api (quotes and call budget), 20-import (CSV), 30-charts, 35-shell (views and bar), 40-positions, 41-etfs, 42-overview, 43-lists (watchlist, closed, options), 50-modals, 55-whatsnew, 56-update (updates from Settings), 60-settings, 90-init.\n"};
+const ADDON = {"version":"0.10","changes":[{"version":"0.10","date":"2026-12-04","lines":["Update holdings: paste the holdings of many funds in one go (ETFs tab, Update holdings). Each fund starts with a line holding its ticker and date, then one line per holding. A preview lists every fund found, how many holdings it has and whether it is one of yours before anything is saved, and Undo puts the old holdings back. Thomas asked for this 2026-12-04.","Funds whose holdings are out of date are highlighted on the ETFs tab. MTUM (Feb, May, Aug, Nov) and SPMO (Mar, Sep) are flagged once a rebalance month passes after their holdings date; every other fund after 4 months (change it in Settings, Limits and reminders). Right-click a fund, Rebalance months, to set its own. Thomas picked both rules 2026-12-04.","Two buttons in the same window copy a request for an AI chat: AI: out of date (the funds that need new holdings) and AI: all funds. The request asks for the format the window reads, so the answer pastes straight in. Copy format copies just the instructions.","The reminder bar says when funds need new holdings, with Update and Tomorrow.","Funds that hold no stocks (like a silver fund) can be marked No stock holdings (right-click, or a \"none\" line in the paste) so they are never flagged."]},{"version":"0.9","date":"2026-12-04","lines":["401(k) funds from your import can now count toward each stock. Right-click one on the ETFs tab, Looks like, and pick an ETF that holds about the same (VOO for an S&P 500 fund). Investing suggests one from the fund's name, shown as \"looks like VOO?\" until you confirm it, then gets its holdings.","Share classes of one company count together: GOOG and GOOGL show as one company in Full exposure, look-through and each stock's accounts. The same for BRK.B and BRK.A.","Each stock's accounts table has a Held as column: Shares for what you own, or the fund and its weight, with an estimated share count.","The amounts on the stock list line up from card to card: value, gain, percent and today each in their own column."]},{"version":"0.8","date":"2026-12-04","lines":["Needs Tome 1.51 or newer to update from here; older Tome just shows the version.","Settings shows the version and checks for updates by itself when it opens. When one is ready, Update to (version) shows what's new in it, then updates. Tome copies your data first and only switches over if the new version opens cleanly. Thomas asked for this 2026-12-04.","When Tome knows of a newer version, a small notice under the top bar offers to update now or later."]}],"spec":"# Investing\n\nNamed Stocks Hub until 0.7 (2026-11-26). Add-on id `stocks-hub` (never changes). Kept in a private repo (tomer629/Tome-Addons) with its source split into files under `stocks-hub/src/` and built into the single installed file. Working in a chat without the repo: describe changes, or return the whole updated file with a higher version (0.x) and the same id; Thomas has it merged into the source.\n\nA personal dashboard for stocks, ETFs, funds and net worth, fed by a positions CSV exported from the brokerage, plus accounts entered by hand. Built to match the brokerage's All accounts total to the cent, while keeping internet calls few (it also runs on a work PC).\n\nDecisions and ideas: `BACKLOG.md`. Versions: `CHANGES.md`. Needs Tome 1.39+ to sync between PCs, 1.40+ to update by itself, 1.47+ for its settings gear in Tome's bar (tome.onSettings; older Tome shows the gear in the add-on). Amounts show in whole dollars (fmtMoney); per-share prices and average cost keep cents (fmtPrice).\n\n## Views (pills in Tome's bar, with an in-page fallback)\n\n| View | What it shows |\n|---|---|\n| Positions | Individual stocks: two-line cards in a wide list (value, gain or loss, weight and status, account, today; right-click for more), a Direct / Full exposure switch (Full: one card per company (share classes like GOOG and GOOGL count together, coKey) with every account plus what ETFs and funds hold, settings.exposure), detail on the right: price chart, across-accounts card (Account, Held as, Shares, Avg cost, Value, P&L: direct shares of any share class, and each fund holding the company with its weight and an estimated share count), thesis checklist, exit strategy, decision log, trim and target planner, earnings and news, research links |\n| ETFs | ETFs and funds, overlap between them and look-through holdings. Update holdings (0.10) pastes many funds' holdings at once with a preview, and copies a request for an AI chat; funds with out-of-date holdings get an amber or red badge (rebalance months on the fund, else settings.holdingsStaleMonths, 4). Funds with no ticker to look up (401(k) funds known by a CUSIP, hand-entered funds) get holdings from a stand-in ETF (position field standIn; right-click, Looks like; a guess from the name shows as \"looks like VOO?\" until confirmed; standInNone marks \"no stand-in\") or pasted holdings |\n| Overview | Value over time, allocation donuts, today's movers, tax-loss candidates, total net worth with manual assets |\n| Watchlist | Stocks being watched |\n| Closed | Closed positions and lessons |\n| Options | Open options from the last import |\n\nSettings window, five tabs: Prices and calls (keys, refresh, call limit), Display, Limits and reminders, Backup and links, For AI (Make changes to this add-on, Copy description, Copy code). Also What's new, and in the footer the version with an update check that runs when Settings opens (tome.update, Tome 1.51+); Update to x.y opens a window with its notes. A notice under the bar when Tome knows of a newer version.\n\n## Getting data in\n\n- Drop or choose the CSV anywhere on the page. Re-imports update shares, cost and price and keep notes; positions missing from the import are offered to move to Closed.\n- Prices: the CSV's own prices, then optional refreshes from free quote services with the person's own keys (or a custom quote address), within a daily call limit. Auto refresh every few hours, market hours only by default.\n- A reminder bar when there's been no import for a week (adjustable), or else when hand-entered funds are out of date, or else when funds need new holdings.\n- Holdings for many funds (0.10, src/js/45-holdings.js): one block, a line per fund (`VOO 2026-12-04`, or `SIVR none` for a fund with no stocks) then `SYMBOL, WEIGHT` lines. Saved to etfCache under the ticker (and a same-ticker hand-entered fund's M: key). A fund's holdings ticker is its stand-in, else its real ticker.\n- Hand-entered accounts (+ Account at the end of the account pills; right-click one to edit or delete): a window with the account name, type, plan website and a table of funds (name, ticker or ID, stand-in ETF, shares, price, value, cost, updated, link). Import list takes a CSV (`Type,Account,Fund,Ticker,StandIn,Shares,Price,Value,Cost,Link,AsOf,Symbol,Weight`; holding rows give a fund's top holdings); Copy instructions for AI copies how to make that CSV from a statement. Funds are never quoted from the internet; one not updated in settings.manualStaleDays (90) is amber, twice that red.\n\n## Saved data (tome.data)\n\nOne object, `version: 1`:\n\n```\npositions[]      { id, ticker, name, account, shares, avgCost, currentPrice, sector, tags[], isEtf, expenseRatio,\n                   thesis[{ id, text, checked }], exitStrategy, decisionLog[{ id, date, note }], lastReviewed,\n                   manualStatus, netOptionPremium, ... }\n                 hand-entered funds also: manual: true, standIn, link, updatedAt (YYYY-MM-DD); ticker is M_\u003cNAME> when it has none\nsettings.manualAccounts { \u003caccount name>: { link } }   hand-entered accounts (settings sync, so no Tome change)\netfCache[\"M:\u003cTICKER or NAME>\"]  holdings pasted for a hand-entered fund\netfCache[TICKER]  { expenseRatio, holdings[{ symbol, weight }], updatedAt, noStocks (0.10, optional) }\npositions[].rebalanceMonths  (0.10, optional) months 1-12 the fund rebalances; missing = the usual (MTUM, SPMO), [] = none\nwatchlist[], closed[]\nmanualAssets[]   { id, name, category, value, owed, updatedAt, notes }\nsnapshots[]      { date, total, invested, cash, options, manual, byAccount, prices }   value over time, one per day\ncashByAccount, openOptionsByAccount, openOptions[], accountKinds, lastImport, etfCache, lastQuoteRefresh\napi              { day, finnhub, av }   call counter (per PC)\ncache            { chart, news, earn }  saved charts and news (per PC)\nremindSnooze\nsettings         keys, refresh and limits, weightBase, fontSize, netWorthInBar, researchLinks[], manualStaleDays, holdingsStaleMonths\n```\n\nSync (Tome's js/sync-stocks.js) merges each position, watchlist item, closed trade and manual asset field by field; the call counter, auto refresh settings, saved charts and news, and the reminder snooze stay on each PC. A new field in a list record syncs by itself; a new top-level field needs a Tome change.\n\n## Kit calls used\n\ntome.data, tome.bar, tome.menu, tome.toast, tome.open, tome.copy, tome.download, tome.preview (no calls in a preview), tome.about (this file, sent by the build), tome.code and tome.aiPack (For AI, Tome 1.43+).\n\n## Source\n\n`src/js/` in load order: 00-core (state, helpers, numbers), 10-api (quotes and call budget), 20-import (CSV), 30-charts, 35-shell (views and bar), 40-positions, 41-etfs, 42-overview, 43-lists (watchlist, closed, options), 44-manual (hand-entered accounts), 45-holdings (many funds at once, out-of-date holdings), 50-modals, 55-whatsnew, 56-update (updates from Settings), 60-settings, 90-init.\n"};
 if (typeof tome !== 'undefined' && tome && typeof tome.about === 'function' && ADDON.spec) tome.about(ADDON.spec);
 /* ---- 00-core.js ---- */
 /* Core: state, helpers, and the numbers every view uses. */
@@ -1034,7 +1046,9 @@ function defaultState() {
       // 0.7
       exposure: 'direct',        // direct | full: the position list's switch
       manualAccounts: {},        // hand-entered accounts: name: { link }
-      manualStaleDays: 90        // a hand-entered fund not updated this long gets highlighted
+      manualStaleDays: 90,       // a hand-entered fund not updated this long gets highlighted
+      // 0.10
+      holdingsStaleMonths: 4     // a fund's holdings older than this get highlighted (funds with rebalance months use those)
     }
   };
 }
@@ -2006,7 +2020,17 @@ function renderRemindBar() {
   const due = days > 0 && (state.positions.length || state.lastImport) && (since == null || since >= days) && state.remindSnooze !== todayStr();
   // 0.7: otherwise, hand-entered funds that haven't been updated in a while.
   const stale = !due && state.remindSnooze !== todayStr() ? staleFunds() : [];
-  bar.hidden = !due && !stale.length;
+  // 0.10: then funds whose holdings are out of date.
+  const oldHold = !due && !stale.length && state.remindSnooze !== todayStr() ? staleHoldingTickers() : [];
+  bar.hidden = !due && !stale.length && !oldHold.length;
+  if (oldHold.length) {
+    const shown = oldHold.slice(0, 6).join(', ') + (oldHold.length > 6 ? ' and ' + (oldHold.length - 6) + ' more' : '');
+    bar.innerHTML = `<span class="grow">${oldHold.length} fund${oldHold.length === 1 ? ' needs' : 's need'} new holdings (${esc(shown)}).</span>
+      <button class="primary" id="remindUpd">Update</button><button class="quiet" id="remindLater">Tomorrow</button>`;
+    bar.querySelector('#remindUpd').onclick = openMassHoldingsModal;
+    bar.querySelector('#remindLater').onclick = () => { state.remindSnooze = todayStr(); saveState(); renderRemindBar(); };
+    return;
+  }
   if (!due && stale.length) {
     const accts = Array.from(new Set(stale.map(p => p.account)));
     bar.innerHTML = `<span class="grow">${stale.length} hand-entered fund${stale.length === 1 ? ' hasn\'t' : 's haven\'t'} been updated in ${num(state.settings.manualStaleDays) || 90}+ days (${esc(accts.map(shortAcct).join(', '))}).</span>
@@ -2532,13 +2556,15 @@ function renderEtfsView(ws) {
     <div id="etfList" class="scroll-list"></div>
     <div style="display:flex;gap:6px;flex-shrink:0;">
       <button id="btnAddEtf" class="primary" style="flex:1;font-size:calc(12px * var(--fs));">+ Add ETF</button>
-      <button id="btnRefEtf" class="quiet" style="flex:1;font-size:calc(12px * var(--fs));">Refresh holdings</button>
+      <button id="btnMassEtf" class="quiet" style="flex:1;font-size:calc(12px * var(--fs));" title="Paste holdings for many funds at once, or copy a request for an AI chat${staleHoldingTickers().length ? '. ' + staleHoldingTickers().length + ' need new holdings' : ''}">Update holdings${staleHoldingTickers().length ? ' <span class="mh-count">' + staleHoldingTickers().length + '</span>' : ''}</button>
+      <button id="btnRefEtf" class="quiet" style="flex:1;font-size:calc(12px * var(--fs));" title="Get holdings with an Alpha Vantage key">Refresh holdings</button>
     </div>
   `;
   ws.appendChild(left);
 
   left.querySelector('#btnAddEtf').onclick = () => openPositionModal(null, true);
   left.querySelector('#btnRefEtf').onclick = () => refreshAllEtfHoldings(etfs);
+  left.querySelector('#btnMassEtf').onclick = openMassHoldingsModal;
 
   const listEl = left.querySelector('#etfList');
   if (etfs.length === 0) {
@@ -2555,9 +2581,12 @@ function renderEtfsView(ws) {
       const guess = guessStandIn(p);   // 0.9: imported 401(k) funds get a stand-in too
       const like = p.standIn ? ' &middot; looks like ' + esc(p.standIn)
         : guess ? ` &middot; <span class="like-guess" title="Right-click to confirm or change">looks like ${esc(guess)}?</span>` : '';
+      const he = holdingsEntry(p), hb = holdingsBadge(p);   // 0.10: out-of-date holdings
+      const hold = he && he.noStocks ? 'No stock holdings' : holdingsCount ? holdingsCount + (holdingsCount === 1 ? ' holding' : ' holdings') : (hb ? '' : 'No holdings yet');
+      const tail = [hold, hb].filter(Boolean).join(' ');
       const info = p.manual
-        ? 'Entered by hand' + like + ' &middot; ' + (holdingsCount ? holdingsCount + ' holdings' : 'No holdings yet')
-        : (er != null ? er.toFixed(2) + '% fee' : 'No fee set') + like + ' &middot; ' + (holdingsCount ? holdingsCount + ' holdings' : 'No holdings yet');
+        ? 'Entered by hand' + like + ' &middot; ' + tail
+        : (er != null ? er.toFixed(2) + '% fee' : 'No fee set') + like + ' &middot; ' + tail;
 
       const card = document.createElement('div');
       card.className = 'pos-card compact' + (excluded ? ' muted-card' : '');
@@ -3457,9 +3486,266 @@ function manualFundMenuItems(p) {
     ...(acctLink ? [{ label: 'Open plan website', action: () => openUrl(acctLink) }] : []),
     { label: 'Copy value (' + fmtMoney(posValue(p)) + ')', action: () => copyText(posValue(p).toFixed(2), 'Copied') },
     standInMenu(p),
+    ...holdingsMenuItems(p),   // 0.10
     { label: 'Research', items: buildResearchMenuItems(p.standIn || p.ticker, true) },
     '-',
     { label: 'Remove this fund', danger: true, confirm: true, action: () => deletePosition(p) }
+  ];
+}
+
+/* ---- 45-holdings.js ---- */
+/* 0.10: fund holdings for many funds at once, and which funds' holdings are out of date.
+   Thomas 2026-12-04: one paste with many funds, preview before saving, funds with rebalance months (MTUM, SPMO) go stale
+   when a rebalance month passes, every other fund after settings.holdingsStaleMonths (4); buttons copy an AI request. */
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* Known rebalance months (1-12), used until the person picks their own on the fund (position.rebalanceMonths).
+   MTUM: MSCI reviews its momentum index quarterly (Feb, May, Aug, Nov). SPMO: S&P rebalances in March and September. */
+const REBALANCE_DEFAULTS = { MTUM: [2, 5, 8, 11], SPMO: [3, 9] };
+
+/* The ticker whose holdings a fund uses and that can be looked up: its stand-in, else its own real ticker. */
+function holdingsTicker(f) {
+  if (!f) return '';
+  if (f.standIn) return String(f.standIn).toUpperCase();
+  const t = String(f.ticker || '').toUpperCase();
+  return !t || isCusip(t) || /^M_/.test(t) ? '' : t;
+}
+/* The saved holdings entry the fund actually counts with (same order as holdingsFor), or null. */
+function holdingsEntry(f) {
+  const c = state.etfCache || {};
+  const ok = k => k && c[k] && Array.isArray(c[k].holdings) && (c[k].holdings.length || c[k].noStocks);
+  const keys = [f.standIn && String(f.standIn).toUpperCase(), manualKey(f), f.ticker];
+  for (const k of keys) if (ok(k)) return c[k];
+  return null;
+}
+function rebalanceMonths(f) {
+  if (Array.isArray(f.rebalanceMonths)) return f.rebalanceMonths.filter(m => m >= 1 && m <= 12);
+  return REBALANCE_DEFAULTS[holdingsTicker(f)] || [];
+}
+function lastDayOf(y, m) { return ymd(new Date(y, m, 0)); }   // m is 1-12
+/* Rebalance months that ended after the holdings date, newest first. A month counts once it is over. */
+function rebalancesSince(upd, months) {
+  const now = new Date(), out = [];
+  let y = now.getFullYear(), m = now.getMonth();   // the month before this one, 1-12
+  if (m === 0) { m = 12; y--; }
+  for (let i = 0; i < 36; i++) {
+    const end = lastDayOf(y, m);
+    if (upd && upd >= end) break;
+    if (months.includes(m)) out.push({ y, m });
+    if (--m === 0) { m = 12; y--; }
+  }
+  return out;
+}
+/* How out of date a fund's holdings are: null when there's nothing to check, else { level 0-2, text, short }. */
+function holdingsAge(f) {
+  if (!f || !f.isEtf) return null;
+  const tk = holdingsTicker(f);
+  if (!tk) return null;
+  const e = holdingsEntry(f);
+  if (!e) return { level: 1, ticker: tk, missing: true, short: 'No holdings', text: 'No holdings yet' };
+  if (e.noStocks) return null;
+  const upd = /^\d{4}-\d{2}-\d{2}$/.test(e.updatedAt || '') ? e.updatedAt : '';
+  const months = rebalanceMonths(f);
+  if (months.length) {
+    const passed = rebalancesSince(upd, months);
+    if (!passed.length) return { level: 0, ticker: tk };
+    const last = MONTH_NAMES[passed[0].m - 1];
+    return { level: passed.length >= 2 ? 2 : 1, ticker: tk, short: 'Rebalanced ' + last,
+      text: tk + ' rebalanced in ' + last + (upd ? ' after its holdings from ' + upd : '') + (passed.length >= 2 ? ' (' + passed.length + ' rebalances missed)' : '') };
+  }
+  const lim = Math.max(1, num(state.settings.holdingsStaleMonths) || 4);
+  const mo = upd ? Math.floor(daysSince(upd) / 30.44) : 99;
+  if (mo < lim) return { level: 0, ticker: tk };
+  return { level: mo >= lim * 2 ? 2 : 1, ticker: tk, short: upd ? 'Holdings ' + mo + ' mo old' : 'Holdings undated',
+    text: upd ? tk + ' holdings are from ' + upd + ', over ' + lim + ' months ago' : tk + ' holdings have no date' };
+}
+function holdingsBadge(f) {
+  const a = holdingsAge(f);
+  return a && a.level ? `<span class="badge ${a.level === 2 ? 'exit' : 'watch'}" title="${esc(a.text)}. Right-click for rebalance months">${esc(a.short)}</span>` : '';
+}
+/* One entry per looked-up ticker across every account: { ticker, label, age }. */
+function fundTickers() {
+  const map = new Map();
+  state.positions.filter(p => p.isEtf).forEach(p => {
+    const tk = holdingsTicker(p);
+    if (!tk) return;
+    const age = holdingsAge(p);
+    const cur = map.get(tk);
+    if (!cur) map.set(tk, { ticker: tk, label: fundLabel(p), age });
+    else if (age && (!cur.age || age.level > cur.age.level)) cur.age = age;
+  });
+  return Array.from(map.values()).sort((a, b) => a.ticker < b.ticker ? -1 : 1);
+}
+function staleHoldingTickers() { return fundTickers().filter(x => x.age && x.age.level > 0).map(x => x.ticker); }
+
+// ---------- the AI request ----------
+function holdingsAiText(tickers) {
+  const list = tickers && tickers.length ? tickers.join(', ') : '(list your fund tickers here)';
+  return `Please look up the current top 25 holdings of each of these funds: ${list}
+
+Answer with one block I can paste, inside a code block, in exactly this format:
+
+\`\`\`
+VOO 2026-11-28
+NVDA, 7.41
+AAPL, 6.65
+MSFT, 6.12
+
+SIVR none
+\`\`\`
+
+Rules:
+- First line of each fund: its ticker, a space, and the date the holdings are as of (YYYY-MM-DD).
+- Then one line per holding, largest first, top 25: the stock's ticker, a comma, and its weight in percent (no % sign).
+- A blank line between funds.
+- For a company listed outside the US, use its home-market ticker.
+- Leave out cash, futures, swaps and currency lines.
+- A fund that holds no stocks (metals, bonds, commodities): its ticker followed by: none
+- Use the fund's own website or its latest holdings file where you can. After the code block, say for each fund where the list came from and how current it is.`;
+}
+
+// ---------- reading a pasted block ----------
+/* Funds in a block: a ticker line (optional date or "none"), then "SYMBOL, WEIGHT" lines. Prose lines are skipped. */
+function parseHoldingsBlock(text) {
+  const funds = new Map();
+  let cur = null, orphans = 0;
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.replace(/^\s*(?:[*>]+|\d{1,3}[.)])\s+/, '').replace(/\*\*/g, '').trim();
+    if (!line || /^```/.test(line) || /^[|\s:-]+$/.test(line)) return;
+    const parts = line.split(/\s*[,\t|]\s*/).filter(Boolean);
+    const last = parts[parts.length - 1] || '';
+    if (parts.length >= 2 && /^\d+(\.\d+)?%?$/.test(last)) {
+      const w = parseFloat(last), sym = parts[0].toUpperCase().replace(/\s+/g, ' ');
+      if (!cur) { orphans++; return; }
+      if (w > 0 && sym && !/^(CASH|USD|OTHER)$/.test(sym)) cur.holdings.push({ symbol: sym, weight: Number(w.toFixed(3)) });
+      return;
+    }
+    const m = line.match(/^#*\s*([A-Z][A-Z0-9.\-]{0,9})\b(.*)$/);
+    if (!m) return;
+    const rest = m[2];
+    let date = '';
+    const iso = rest.match(/(\d{4})-(\d{1,2})-(\d{1,2})/), us = rest.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (iso) date = iso[1] + '-' + iso[2].padStart(2, '0') + '-' + iso[3].padStart(2, '0');
+    else if (us) date = us[3] + '-' + us[1].padStart(2, '0') + '-' + us[2].padStart(2, '0');
+    const none = /\bnone\b|no stock/i.test(rest);
+    const left = rest.replace(/\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4}/g, '').replace(/\bas of\b|\bnone\b|no stock holdings?|holdings?/gi, '').replace(/[\s:,()\-–]+/g, '');
+    if (left) return;   // a sentence, not a fund line
+    if (date && (isNaN(Date.parse(date)) || date > todayStr())) date = '';
+    cur = { ticker: m[1].replace(/\.$/, ''), date, none, holdings: [] };
+    funds.set(cur.ticker, cur);
+  });
+  const list = Array.from(funds.values());
+  list.forEach(f => { f.holdings.sort((a, b) => b.weight - a.weight); f.holdings = f.holdings.slice(0, 50); });
+  return { funds: list, orphans };
+}
+/* What a ticker is to the person: their own fund, a stand-in for one, or neither. */
+function fundRole(tk) {
+  const ps = state.positions.filter(p => p.isEtf);
+  if (ps.some(p => !p.standIn && String(p.ticker || '').toUpperCase() === tk)) return { owned: true, text: 'Your fund' };
+  const via = ps.filter(p => String(p.standIn || '').toUpperCase() === tk);
+  if (via.length) return { owned: true, text: 'Stand-in for ' + via.map(fundLabel).slice(0, 2).join(', ') + (via.length > 2 ? ' and more' : '') };
+  return { owned: false, text: 'Not one of your funds' };
+}
+
+// ---------- the window ----------
+function openMassHoldingsModal() {
+  const stale = staleHoldingTickers(), all = fundTickers().map(x => x.ticker);
+  openModal('Update fund holdings',
+    `<div class="sub">Paste holdings for many funds at once: a line with the fund's ticker and date, then one <span class="mono">TICKER, WEIGHT</span> line per holding, a blank line between funds. Nothing is saved until you click Save.</div>
+     <textarea id="mhText" rows="9" class="mh-text" placeholder="VOO 2026-11-28&#10;NVDA, 7.41&#10;AAPL, 6.65&#10;&#10;SIVR none"></textarea>
+     <div id="mhPrev" class="mh-prev"><div class="sub mh-none">${stale.length ? stale.length + ' fund' + (stale.length === 1 ? ' needs' : 's need') + ' new holdings: ' + esc(stale.join(', ')) + '. Copy a request for an AI chat below, then paste its answer here.' : 'Every fund\'s holdings are up to date. The preview shows here once you paste.'}</div></div>`,
+    `<button id="mhAskStale" class="quiet mh-btn" ${stale.length ? '' : 'disabled'} title="Copy a request for the funds that need new holdings">AI: out of date (${stale.length})</button>
+     <button id="mhAskAll" class="quiet mh-btn" ${all.length ? '' : 'disabled'} title="Copy a request for every fund you hold">AI: all funds (${all.length})</button>
+     <button id="mhHowTo" class="quiet mh-btn" title="Copy instructions for AI: just the format, to ask about funds you pick">Copy format</button>
+     <span class="grow"></span>
+     <button id="mCancel" class="quiet">Cancel</button><button id="mSave" class="primary" disabled>Save</button>`, 'wide');
+  const ta = mBody.querySelector('#mhText'), prev = mBody.querySelector('#mhPrev'), save = mFoot.querySelector('#mSave');
+  let parsed = { funds: [] };
+  const ticked = new Map();
+  const draw = () => {
+    parsed = parseHoldingsBlock(ta.value);
+    if (!parsed.funds.length) {
+      prev.innerHTML = ta.value.trim() ? '<div class="sub mh-none">No funds found yet. Each fund starts with a line holding just its ticker (and a date).</div>' : prev.innerHTML;
+      save.disabled = true; save.textContent = 'Save'; return;
+    }
+    const rows = parsed.funds.map(f => {
+      const role = fundRole(f.ticker), old = (state.etfCache || {})[f.ticker];
+      const empty = !f.none && !f.holdings.length;
+      if (!ticked.has(f.ticker)) ticked.set(f.ticker, !empty && role.owned);
+      const sum = f.holdings.reduce((s, h) => s + h.weight, 0);
+      const what = f.none ? 'No stock holdings' : empty ? '<span class="neg">No holdings found</span>' : f.holdings.length + (f.holdings.length === 1 ? ' holding, ' : ' holdings, ') + sum.toFixed(0) + '% of the fund';
+      const was = old && old.updatedAt ? 'Replaces ' + esc(old.updatedAt) : 'New';
+      return `<tr><td><input type="checkbox" data-tk="${esc(f.ticker)}" ${ticked.get(f.ticker) ? 'checked' : ''} ${empty ? 'disabled' : ''} /></td>
+        <td class="mono"><b>${esc(f.ticker)}</b></td><td>${f.date ? esc(f.date) : '<span class="sub">today</span>'}</td>
+        <td>${what}</td><td class="${role.owned ? '' : 'sub'}">${esc(role.text)}</td><td class="sub">${was}</td></tr>`;
+    }).join('');
+    prev.innerHTML = `<table class="ma-table mh-table"><thead><tr><th></th><th>Fund</th><th>As of</th><th>Found</th><th>Is</th><th>Saved now</th></tr></thead><tbody>${rows}</tbody></table>`
+      + (parsed.orphans ? `<div class="sub" style="margin-top:4px;">${parsed.orphans} holding line${parsed.orphans === 1 ? '' : 's'} before any fund line skipped.</div>` : '');
+    prev.querySelectorAll('input[data-tk]').forEach(cb => { cb.onchange = () => { ticked.set(cb.dataset.tk, cb.checked); count(); }; });
+    count();
+  };
+  const count = () => {
+    const n = parsed.funds.filter(f => ticked.get(f.ticker)).length;
+    save.disabled = !n; save.textContent = n ? 'Save ' + n + ' fund' + (n === 1 ? '' : 's') : 'Save';
+  };
+  let t = null;
+  ta.oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); };
+  setTimeout(() => ta.focus(), 0);
+  mFoot.querySelector('#mCancel').onclick = closeModal;
+  mFoot.querySelector('#mhAskStale').onclick = () => copyText(holdingsAiText(stale), 'Request for ' + stale.length + ' fund' + (stale.length === 1 ? '' : 's') + ' copied. Paste the answer here');
+  mFoot.querySelector('#mhAskAll').onclick = () => copyText(holdingsAiText(all), 'Request for all ' + all.length + ' funds copied. Paste the answer here');
+  mFoot.querySelector('#mhHowTo').onclick = () => copyText(holdingsAiText([]), 'Instructions copied. Add your tickers, then paste the answer here');
+  save.onclick = () => {
+    const pick = parsed.funds.filter(f => ticked.get(f.ticker));
+    if (!pick.length) return;
+    const before = {};
+    pick.forEach(f => {
+      const entry = old => ({ expenseRatio: old && old.expenseRatio != null ? old.expenseRatio : null, holdings: f.none ? [] : f.holdings.map(h => ({ symbol: h.symbol, weight: h.weight })), updatedAt: f.date || todayStr(), ...(f.none ? { noStocks: true } : {}) });
+      const keys = [f.ticker];
+      // A hand-entered fund with this ticker and no stand-in counts with its own pasted holdings first: update those too.
+      state.positions.filter(p => p.manual && !p.standIn && dispTicker(p).toUpperCase() === f.ticker).forEach(p => keys.push(manualKey(p)));
+      keys.forEach(k => { if (!(k in before)) before[k] = state.etfCache[k]; state.etfCache[k] = entry(state.etfCache[k]); });
+    });
+    saveState();
+    closeModal();
+    render();
+    toast('Saved holdings for ' + pick.length + ' fund' + (pick.length === 1 ? '' : 's'), { undo: () => {
+      Object.keys(before).forEach(k => { if (before[k] === undefined) delete state.etfCache[k]; else state.etfCache[k] = before[k]; });
+      saveState(); render();
+    } });
+  };
+}
+
+// ---------- right-click: rebalance months, no stock holdings ----------
+function holdingsMenuItems(p) {
+  const tk = holdingsTicker(p);
+  if (!p.isEtf || !tk) return [];
+  const same = state.positions.filter(x => x.isEtf && holdingsTicker(x) === tk);
+  const cur = rebalanceMonths(p), def = REBALANCE_DEFAULTS[tk] || [];
+  const setMonths = v => {
+    same.forEach(x => { if (v === undefined) delete x.rebalanceMonths; else x.rebalanceMonths = v; });
+    saveState(); render();
+  };
+  const e = state.etfCache[tk];
+  const lim = num(state.settings.holdingsStaleMonths) || 4;
+  return [
+    { label: 'Rebalance months' + (cur.length ? ' (' + cur.map(m => MONTH_NAMES[m - 1]).join(', ') + ')' : ''), items: [
+      ...MONTH_NAMES.map((n, i) => ({ label: n, checked: cur.includes(i + 1), toggle: on => {
+        const next = on ? cur.concat(i + 1) : cur.filter(m => m !== i + 1);
+        setMonths(next.sort((a, b) => a - b));
+      } })),
+      '-',
+      ...(def.length ? [{ label: 'Use the usual months (' + def.map(m => MONTH_NAMES[m - 1]).join(', ') + ')', action: () => setMonths(undefined) }] : []),
+      { label: 'None: flag after ' + lim + ' months', disabled: !cur.length, action: () => setMonths(def.length ? [] : undefined) }
+    ] },
+    { label: 'No stock holdings', checked: !!(e && e.noStocks), toggle: on => {
+      if (on && e) e.noStocks = true;
+      else if (on) state.etfCache[tk] = { expenseRatio: null, holdings: [], updatedAt: todayStr(), noStocks: true };
+      else if (e) delete e.noStocks;
+      saveState(); render();
+      toast(on ? tk + ' holds no stocks: it is never flagged for holdings' : tk + ' can get holdings again');
+    } },
+    { label: 'Update holdings of many funds...', action: openMassHoldingsModal }
   ];
 }
 
@@ -3488,6 +3774,7 @@ function openPositionContextMenu(ev, p) {
     { label: 'Edit position', action: () => openPositionModal(p, p.isEtf) },
     ...(p.isEtf ? [{ label: 'Edit ETF holdings & fee', action: () => openEtfHoldingsModal(p) }] : []),
     ...(needsStandIn(p) ? [standInMenu(p)] : []),
+    ...holdingsMenuItems(p),   // 0.10
     { label: 'Research', items: buildResearchMenuItems(p.ticker, p.isEtf) },
     '-',
     { label: p.isEtf ? 'Move to Individual Stocks' : 'Move to ETFs Bucket', action: () => {
@@ -4099,6 +4386,10 @@ function openSettingsModal(tab) {
         <div class="field"><label>Highlight hand-entered funds not updated in (days)</label><input id="sManualStale" type="number" min="1" value="${num(s.manualStaleDays) || 90}" /></div>
         <div class="field"><label>Last import</label><div class="sub" style="padding-top:6px;">${state.lastImport ? new Date(state.lastImport).toLocaleString() : 'None yet'}</div></div>
       </div>
+      <div class="form-row-3">
+        <div class="field"><label>Highlight fund holdings older than (months)</label><input id="sHoldStale" type="number" min="1" value="${num(s.holdingsStaleMonths) || 4}" /></div>
+        <div class="field" style="grid-column:span 2;"><label>&nbsp;</label><div class="sub" style="padding-top:6px;">Funds with rebalance months (MTUM, SPMO by default) are highlighted once one passes instead. Right-click a fund to change its months.</div></div>
+      </div>
     </div>
 
     <div class="tab-panel" data-panel="backup" hidden>
@@ -4171,6 +4462,7 @@ function openSettingsModal(tab) {
     s.maxSectorPct = Math.max(1, num(v('#sMaxSector').value) || 30);
     s.staleDays = Math.max(1, num(v('#sStale').value) || 90);
     s.manualStaleDays = Math.max(1, Math.round(num(v('#sManualStale').value)) || 90);
+    s.holdingsStaleMonths = Math.max(1, Math.round(num(v('#sHoldStale').value)) || 4);
     s.importRemindDays = Math.max(0, Math.round(num(v('#sRemind').value)));
     const links = [];
     v('#sLinks').value.split('\n').forEach(line => {
