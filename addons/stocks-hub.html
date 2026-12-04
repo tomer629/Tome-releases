@@ -5,7 +5,7 @@
 {
   "id": "stocks-hub",
   "name": "Investing",
-  "version": "0.7",
+  "version": "0.8",
   "api": 1,
   "description": "Personal investing dashboard: stocks, ETFs, funds and hand-entered accounts, with full exposure, thesis health and exit planning.",
   "icon": "\u003csvg viewBox=\"0 0 48 48\">\u003cpath d=\"M6 34l10-10 8 7 14-17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003cpath d=\"M30 14h8v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003cline x1=\"6\" y1=\"41\" x2=\"42\" y2=\"41\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\u003c/svg>"
@@ -691,6 +691,7 @@
   font-size: calc(13px * var(--fs));
 }
 .remind-bar[hidden] { display: none; }
+.remind-bar.upd-note { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .remind-bar .grow { flex: 1; }
 .remind-bar button { font-size: calc(12.5px * var(--fs)); padding: 4px 10px; }
 
@@ -846,7 +847,7 @@
 .wn-head:first-child { margin-top: 0; }
 .wn-head .muted { font-weight: 400; font-size: .85em; margin-left: 6px; }
 .wn-list { margin: 0 0 8px; padding-left: 20px; line-height: 1.5; }
-.modal-foot .wn-btn { margin-right: auto; }
+.modal-foot .st-upd { margin-right: auto; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 
 /* Settings, For AI (0.5) */
 .ai-rows { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
@@ -920,6 +921,7 @@
 <div class="app">
   <div id="fallbackNav" class="fallback-nav"></div>
   <div id="remindBar" class="remind-bar" hidden></div>
+  <div id="updNote" class="remind-bar upd-note" hidden></div>
 
   <div class="summary-bar">
     <div id="accountTabs" class="acct-tabs"></div>
@@ -952,7 +954,7 @@
 
 <script>
 (function () {
-const ADDON = {"version":"0.7","changes":[{"version":"0.7","date":"2026-11-26","lines":["Needs Tome 1.47.0 or newer for the settings button in the top bar; older Tome keeps it in the add-on.","Stocks Hub is now called Investing. Your positions, notes and settings carry over.","Amounts show in whole dollars. Per-share prices and average cost keep their cents.","The stock list is wider with shorter cards, so more fit on the screen.","Direct or Full exposure above the list: Full exposure shows each stock once, with everything you hold of it, across your accounts and inside your ETFs and funds.","Add an account by hand, like a 401(k) at another provider: click + Account at the end of the account list. Type in each fund, or paste a list. Copy instructions for AI makes an AI chat turn your statement into that list.","A fund can look like a common ETF (a stand-in, like VOO for an S&P 500 fund) or have its holdings pasted, so it counts in Full exposure and look-through.","Save the plan website and a link for any fund. Funds not updated in 90 days are highlighted and a reminder shows at the top (change the days in Settings, Limits and reminders).","With Tome 1.47 the settings button sits at the top right of Tome's bar, beside the lightbulb."]},{"version":"0.6","date":"2026-11-26","lines":["Settings, For AI: the main button is now called Make changes to this add-on, the same name every add-on uses."]},{"version":"0.5","date":"2026-11-25","lines":["Copying the code needs Tome 1.43.0 or newer; the description works everywhere.","Settings, For AI: copy everything a new AI chat needs to work on Stocks Hub (how add-ons work, what Stocks Hub is, and its code), or just the description, or just the code. None of your positions, notes or keys are included.","In Tome, right-click Stocks Hub's name in the top bar for the same."]}],"spec":"# Investing\n\nNamed Stocks Hub until 0.7 (2026-11-26). Add-on id `stocks-hub` (never changes). Kept in a private repo (tomer629/Tome-Addons) with its source split into files under `stocks-hub/src/` and built into the single installed file. Working in a chat without the repo: describe changes, or return the whole updated file with a higher version (0.x) and the same id; Thomas has it merged into the source.\n\nA personal dashboard for stocks, ETFs, funds and net worth, fed by a positions CSV exported from the brokerage, plus accounts entered by hand. Built to match the brokerage's All accounts total to the cent, while keeping internet calls few (it also runs on a work PC).\n\nDecisions and ideas: `BACKLOG.md`. Versions: `CHANGES.md`. Needs Tome 1.39+ to sync between PCs, 1.40+ to update by itself, 1.47+ for its settings gear in Tome's bar (tome.onSettings; older Tome shows the gear in the add-on). Amounts show in whole dollars (fmtMoney); per-share prices and average cost keep cents (fmtPrice).\n\n## Views (pills in Tome's bar, with an in-page fallback)\n\n| View | What it shows |\n|---|---|\n| Positions | Individual stocks: two-line cards in a wide list (value, gain or loss, weight and status, account, today; right-click for more), a Direct / Full exposure switch (Full: one card per ticker with every account plus what ETFs and funds hold, settings.exposure), detail on the right: price chart, across-accounts card, thesis checklist, exit strategy, decision log, trim and target planner, earnings and news, research links |\n| ETFs | ETFs and funds, overlap between them and look-through holdings |\n| Overview | Value over time, allocation donuts, today's movers, tax-loss candidates, total net worth with manual assets |\n| Watchlist | Stocks being watched |\n| Closed | Closed positions and lessons |\n| Options | Open options from the last import |\n\nSettings window, five tabs: Prices and calls (keys, refresh, call limit), Display, Limits and reminders, Backup and links, For AI (Make changes to this add-on, Copy description, Copy code). Also What's new.\n\n## Getting data in\n\n- Drop or choose the CSV anywhere on the page. Re-imports update shares, cost and price and keep notes; positions missing from the import are offered to move to Closed.\n- Prices: the CSV's own prices, then optional refreshes from free quote services with the person's own keys (or a custom quote address), within a daily call limit. Auto refresh every few hours, market hours only by default.\n- A reminder bar when there's been no import for a week (adjustable), or else when hand-entered funds are out of date.\n- Hand-entered accounts (+ Account at the end of the account pills; right-click one to edit or delete): a window with the account name, type, plan website and a table of funds (name, ticker or ID, stand-in ETF, shares, price, value, cost, updated, link). Import list takes a CSV (`Type,Account,Fund,Ticker,StandIn,Shares,Price,Value,Cost,Link,AsOf,Symbol,Weight`; holding rows give a fund's top holdings); Copy instructions for AI copies how to make that CSV from a statement. Funds are never quoted from the internet; one not updated in settings.manualStaleDays (90) is amber, twice that red.\n\n## Saved data (tome.data)\n\nOne object, `version: 1`:\n\n```\npositions[]      { id, ticker, name, account, shares, avgCost, currentPrice, sector, tags[], isEtf, expenseRatio,\n                   thesis[{ id, text, checked }], exitStrategy, decisionLog[{ id, date, note }], lastReviewed,\n                   manualStatus, netOptionPremium, ... }\n                 hand-entered funds also: manual: true, standIn, link, updatedAt (YYYY-MM-DD); ticker is M_\u003cNAME> when it has none\nsettings.manualAccounts { \u003caccount name>: { link } }   hand-entered accounts (settings sync, so no Tome change)\netfCache[\"M:\u003cTICKER or NAME>\"]  holdings pasted for a hand-entered fund\nwatchlist[], closed[]\nmanualAssets[]   { id, name, category, value, owed, updatedAt, notes }\nsnapshots[]      { date, total, invested, cash, options, manual, byAccount, prices }   value over time, one per day\ncashByAccount, openOptionsByAccount, openOptions[], accountKinds, lastImport, etfCache, lastQuoteRefresh\napi              { day, finnhub, av }   call counter (per PC)\ncache            { chart, news, earn }  saved charts and news (per PC)\nremindSnooze\nsettings         keys, refresh and limits, weightBase, fontSize, netWorthInBar, researchLinks[]\n```\n\nSync (Tome's js/sync-stocks.js) merges each position, watchlist item, closed trade and manual asset field by field; the call counter, auto refresh settings, saved charts and news, and the reminder snooze stay on each PC. A new field in a list record syncs by itself; a new top-level field needs a Tome change.\n\n## Kit calls used\n\ntome.data, tome.bar, tome.menu, tome.toast, tome.open, tome.copy, tome.download, tome.preview (no calls in a preview), tome.about (this file, sent by the build), tome.code and tome.aiPack (For AI, Tome 1.43+).\n\n## Source\n\n`src/js/` in load order: 00-core (state, helpers, numbers), 10-api (quotes and call budget), 20-import (CSV), 30-charts, 35-shell (views and bar), 40-positions, 41-etfs, 42-overview, 43-lists (watchlist, closed, options), 50-modals, 55-whatsnew, 60-settings, 90-init.\n"};
+const ADDON = {"version":"0.8","changes":[{"version":"0.8","date":"2026-12-04","lines":["Needs Tome 1.51 or newer to update from here; older Tome just shows the version.","Settings shows the version and checks for updates by itself when it opens. When one is ready, Update to (version) shows what's new in it, then updates. Tome copies your data first and only switches over if the new version opens cleanly. Thomas asked for this 2026-12-04.","When Tome knows of a newer version, a small notice under the top bar offers to update now or later."]},{"version":"0.7","date":"2026-11-26","lines":["Needs Tome 1.47.0 or newer for the settings button in the top bar; older Tome keeps it in the add-on.","Stocks Hub is now called Investing. Your positions, notes and settings carry over.","Amounts show in whole dollars. Per-share prices and average cost keep their cents.","The stock list is wider with shorter cards, so more fit on the screen.","Direct or Full exposure above the list: Full exposure shows each stock once, with everything you hold of it, across your accounts and inside your ETFs and funds.","Add an account by hand, like a 401(k) at another provider: click + Account at the end of the account list. Type in each fund, or paste a list. Copy instructions for AI makes an AI chat turn your statement into that list.","A fund can look like a common ETF (a stand-in, like VOO for an S&P 500 fund) or have its holdings pasted, so it counts in Full exposure and look-through.","Save the plan website and a link for any fund. Funds not updated in 90 days are highlighted and a reminder shows at the top (change the days in Settings, Limits and reminders).","With Tome 1.47 the settings button sits at the top right of Tome's bar, beside the lightbulb."]},{"version":"0.6","date":"2026-11-26","lines":["Settings, For AI: the main button is now called Make changes to this add-on, the same name every add-on uses."]}],"spec":"# Investing\n\nNamed Stocks Hub until 0.7 (2026-11-26). Add-on id `stocks-hub` (never changes). Kept in a private repo (tomer629/Tome-Addons) with its source split into files under `stocks-hub/src/` and built into the single installed file. Working in a chat without the repo: describe changes, or return the whole updated file with a higher version (0.x) and the same id; Thomas has it merged into the source.\n\nA personal dashboard for stocks, ETFs, funds and net worth, fed by a positions CSV exported from the brokerage, plus accounts entered by hand. Built to match the brokerage's All accounts total to the cent, while keeping internet calls few (it also runs on a work PC).\n\nDecisions and ideas: `BACKLOG.md`. Versions: `CHANGES.md`. Needs Tome 1.39+ to sync between PCs, 1.40+ to update by itself, 1.47+ for its settings gear in Tome's bar (tome.onSettings; older Tome shows the gear in the add-on). Amounts show in whole dollars (fmtMoney); per-share prices and average cost keep cents (fmtPrice).\n\n## Views (pills in Tome's bar, with an in-page fallback)\n\n| View | What it shows |\n|---|---|\n| Positions | Individual stocks: two-line cards in a wide list (value, gain or loss, weight and status, account, today; right-click for more), a Direct / Full exposure switch (Full: one card per ticker with every account plus what ETFs and funds hold, settings.exposure), detail on the right: price chart, across-accounts card, thesis checklist, exit strategy, decision log, trim and target planner, earnings and news, research links |\n| ETFs | ETFs and funds, overlap between them and look-through holdings |\n| Overview | Value over time, allocation donuts, today's movers, tax-loss candidates, total net worth with manual assets |\n| Watchlist | Stocks being watched |\n| Closed | Closed positions and lessons |\n| Options | Open options from the last import |\n\nSettings window, five tabs: Prices and calls (keys, refresh, call limit), Display, Limits and reminders, Backup and links, For AI (Make changes to this add-on, Copy description, Copy code). Also What's new, and in the footer the version with an update check that runs when Settings opens (tome.update, Tome 1.51+); Update to x.y opens a window with its notes. A notice under the bar when Tome knows of a newer version.\n\n## Getting data in\n\n- Drop or choose the CSV anywhere on the page. Re-imports update shares, cost and price and keep notes; positions missing from the import are offered to move to Closed.\n- Prices: the CSV's own prices, then optional refreshes from free quote services with the person's own keys (or a custom quote address), within a daily call limit. Auto refresh every few hours, market hours only by default.\n- A reminder bar when there's been no import for a week (adjustable), or else when hand-entered funds are out of date.\n- Hand-entered accounts (+ Account at the end of the account pills; right-click one to edit or delete): a window with the account name, type, plan website and a table of funds (name, ticker or ID, stand-in ETF, shares, price, value, cost, updated, link). Import list takes a CSV (`Type,Account,Fund,Ticker,StandIn,Shares,Price,Value,Cost,Link,AsOf,Symbol,Weight`; holding rows give a fund's top holdings); Copy instructions for AI copies how to make that CSV from a statement. Funds are never quoted from the internet; one not updated in settings.manualStaleDays (90) is amber, twice that red.\n\n## Saved data (tome.data)\n\nOne object, `version: 1`:\n\n```\npositions[]      { id, ticker, name, account, shares, avgCost, currentPrice, sector, tags[], isEtf, expenseRatio,\n                   thesis[{ id, text, checked }], exitStrategy, decisionLog[{ id, date, note }], lastReviewed,\n                   manualStatus, netOptionPremium, ... }\n                 hand-entered funds also: manual: true, standIn, link, updatedAt (YYYY-MM-DD); ticker is M_\u003cNAME> when it has none\nsettings.manualAccounts { \u003caccount name>: { link } }   hand-entered accounts (settings sync, so no Tome change)\netfCache[\"M:\u003cTICKER or NAME>\"]  holdings pasted for a hand-entered fund\nwatchlist[], closed[]\nmanualAssets[]   { id, name, category, value, owed, updatedAt, notes }\nsnapshots[]      { date, total, invested, cash, options, manual, byAccount, prices }   value over time, one per day\ncashByAccount, openOptionsByAccount, openOptions[], accountKinds, lastImport, etfCache, lastQuoteRefresh\napi              { day, finnhub, av }   call counter (per PC)\ncache            { chart, news, earn }  saved charts and news (per PC)\nremindSnooze\nsettings         keys, refresh and limits, weightBase, fontSize, netWorthInBar, researchLinks[]\n```\n\nSync (Tome's js/sync-stocks.js) merges each position, watchlist item, closed trade and manual asset field by field; the call counter, auto refresh settings, saved charts and news, and the reminder snooze stay on each PC. A new field in a list record syncs by itself; a new top-level field needs a Tome change.\n\n## Kit calls used\n\ntome.data, tome.bar, tome.menu, tome.toast, tome.open, tome.copy, tome.download, tome.preview (no calls in a preview), tome.about (this file, sent by the build), tome.code and tome.aiPack (For AI, Tome 1.43+).\n\n## Source\n\n`src/js/` in load order: 00-core (state, helpers, numbers), 10-api (quotes and call budget), 20-import (CSV), 30-charts, 35-shell (views and bar), 40-positions, 41-etfs, 42-overview, 43-lists (watchlist, closed, options), 50-modals, 55-whatsnew, 56-update (updates from Settings), 60-settings, 90-init.\n"};
 if (typeof tome !== 'undefined' && tome && typeof tome.about === 'function' && ADDON.spec) tome.about(ADDON.spec);
 /* ---- 00-core.js ---- */
 /* Core: state, helpers, and the numbers every view uses. */
@@ -3884,6 +3886,53 @@ function maybeWhatsNew() {
   if (upgraded && (ADDON.changes || []).length) openWhatsNew(seen);
 }
 
+/* ---- 56-update.js ---- */
+/* Updates from inside the add-on (Tome 1.51+). Thomas, 2026-12-04: Settings checks by itself when it opens and shows
+   the version, Up to date, or Update to x.y (opens a window with the new version's notes); a small notice under the bar
+   when Tome knows of a newer version. Missing in a preview and on older Tome: the version shows alone. */
+const hasUpdate = () => hasTome && !tome.preview && tome.update && typeof tome.update.check === 'function';
+async function checkUpdates() {
+  const box = document.getElementById('stUpd');
+  if (!box) return;
+  const ver = 'Version ' + esc(ADDON.version);
+  const live = () => document.getElementById('stUpd') === box;
+  const say = t => { if (live()) box.innerHTML = '<span class="muted">' + t + '</span>'; };
+  if (!hasUpdate()) { say(ver); return; }
+  say(ver + ': checking for updates...');
+  let r;
+  try { r = await tome.update.check(); } catch (e) { say(ver + ': could not check for updates'); return; }
+  if (!live()) return;
+  if (!r) { box.innerHTML = '<span class="muted" title="Installed from a file or a folder, so there is nowhere to check">' + ver + '</span>'; return; }
+  if (!newer(r.latest, r.current)) { say(ver + ': up to date'); return; }
+  if (!r.canUpdate) { say(ver + ': ' + esc(r.latest) + ' is out, but this copy can\'t update from here'); return; }
+  box.innerHTML = '<span class="muted">' + ver + '</span><button id="stUpdGo">Update to ' + esc(r.latest) + '</button>';
+  box.querySelector('#stUpdGo').onclick = () => { sizeAttr(); openUpdate(r); };
+}
+function openUpdate(r) {
+  const notes = (r.notes || []).map(n => '<li>' + esc(n) + '</li>').join('');
+  openModal('Update to ' + r.latest, `<div class="wn">${notes ? '<ul class="wn-list">' + notes + '</ul>' : '<p>No notes for this version.</p>'}
+    <p class="muted">Tome copies your data first and tries the new version before it replaces this one.</p></div>`,
+    '<button id="mCancel" class="quiet">Later</button><button id="updNow" class="primary">Update now</button>', true);
+  mFoot.querySelector('#mCancel').onclick = closeModal;
+  mFoot.querySelector('#updNow').onclick = e => installUpdate(e.currentTarget);
+}
+async function installUpdate(btn) {
+  const was = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
+  try { await tome.update.install(); }
+  catch (e) { toast((e && e.message) || 'Could not update'); if (btn) { btn.disabled = false; btn.textContent = was; } }
+}
+function watchUpdates() {
+  if (!hasUpdate() || typeof tome.update.onAvailable !== 'function') return;
+  tome.update.onAvailable(u => {
+    const n = document.getElementById('updNote');
+    n.innerHTML = `<span>Version ${esc(u.latest)} is ready.</span><span class="grow"></span><button id="updGo">Update to ${esc(u.latest)}</button><button id="updX" class="quiet" title="Later">Later</button>`;
+    n.hidden = false;
+    n.querySelector('#updGo').onclick = e => installUpdate(e.currentTarget);
+    n.querySelector('#updX').onclick = () => { n.hidden = true; };
+  });
+}
+
 /* ---- 60-settings.js ---- */
 /* Settings: five tabs so the window never needs scrolling. 0.5: For AI (copy what a new AI chat needs). */
 function openSettingsModal(tab) {
@@ -3951,7 +4000,8 @@ function openSettingsModal(tab) {
       </div>
       <div class="hint">Also in Tome: right-click Investing's name in the bar at the top.</div>
     </div>`,
-    `<button id="sWhatsNew" class="quiet wn-btn">What's new in ${esc(ADDON.version)}</button><button id="mCancel" class="quiet">Cancel</button><button id="mSave" class="primary">Save</button>`, true);
+    `<button id="sWhatsNew" class="quiet wn-btn">What's new</button><span id="stUpd" class="st-upd"></span><button id="mCancel" class="quiet">Cancel</button><button id="mSave" class="primary">Save</button>`, true);
+  checkUpdates();
 
   const showTab = id => {
     mBody.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
@@ -4224,6 +4274,7 @@ async function init() {
   render();
   if (!(hasTome && tome.preview) && !(state.snapshots || []).some(s => s.date === todayStr()) && state.positions.length) { takeSnapshot(); saveState(); }
   maybeWhatsNew();
+  watchUpdates();
   // No price calls in a preview: Tome's install preview and its hidden test before an update (tome.preview) save nothing,
   // so the calls would be spent for nothing.
   if (!(hasTome && tome.preview)) {
