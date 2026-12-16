@@ -1,9 +1,9 @@
 {
  "countdowns": "tome",
  "habits": "tome",
+ "my-insurance": "tome",
+ "nutrition": "tome",
  "recipes": "tome",
- "time-blocks": "tome",
- "my-insurance": "tome-addons",
- "nutrition": "tome-addons",
- "stocks-hub": "tome-addons"
+ "stocks-hub": "tome",
+ "time-blocks": "tome"
 }

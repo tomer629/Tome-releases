@@ -5,8 +5,15 @@
 {
   "id": "recipes",
   "name": "Recipes",
-  "version": "1.4",
+  "version": "1.5",
   "api": 1,
+  "accepts": ["web-page"],
+  "news": [
+    "Nutrition per serving: eight numbers on each recipe, filled in when a pasted recipe has them and fixable in the editor. Send to Nutrition hands the recipe to the Nutrition add-on (or copies it to paste there).",
+    "Cook mode lists the right ingredients: \"everything but the chicken\" means all the rest, a word before container, jar, bowl, dish, pan, tub or bag doesn't count, and each ingredient shows only at the first step that uses it.",
+    "Right-click an ingredient: Add to grocery list, as its own item.",
+    "Copy instructions for AI, and Add from a web page: paste a recipe page's address, or right-click a recipe page and choose Add to Recipes."
+  ],
   "description": "Your recipe book: scale any recipe, cook step by step with timers, and build a grocery list.",
   "icon": "<svg viewBox=\"0 0 48 48\"><path d=\"M10 7h24a4 4 0 0 1 4 4v30H14a4 4 0 0 1-4-4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M10 37a4 4 0 0 1 4-4h24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\"/><path d=\"M19 13v8a3 3 0 0 0 6 0v-8M22 13v15M31 13c-2.5 1.5-3 5-3 8h3v7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
@@ -246,11 +253,26 @@ ul.gl { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); 
   .cm-all { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tm.ring { animation: none; } }
+/* 1.5 */
+.rv-nut { cursor: default; }
+.linkish { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.linkish:hover { color: var(--fg); }
+.welcome .welcome-links { font-size: calc(13.5px * var(--t)); }
+.ed-nut { margin-top: 8px; font-size: calc(13px * var(--t)); }
+.ed-nut summary { cursor: pointer; color: var(--muted); display: flex; gap: 8px; align-items: baseline; list-style: none; }
+.ed-nut summary::-webkit-details-marker { display: none; }
+.ed-nut summary::before { content: "▸"; font-size: .8em; }
+.ed-nut[open] summary::before { content: "▾"; }
+.ed-nut-sum { color: var(--fg); }
+.ed-nut-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+.ed-nut-row label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.ed-nut-row input { width: calc(58px * var(--t)); padding: 3px 6px; }
 /* 1.2: a small box asking for text (rename a tag) */
 .rb-ask { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; background: rgba(0,0,0,.25); }
 .rb-ask form { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; width: min(360px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 10px; }
 .rb-ask h3 { margin: 0; font-size: calc(15px * var(--t)); }
 .rb-ask input { width: 100%; box-sizing: border-box; }
+.rb-ask form { width: min(460px, 92vw); }
 .rb-ask .row { display: flex; justify-content: flex-end; gap: 8px; }
 </style>
 </head>
@@ -281,7 +303,8 @@ ul.gl { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); 
 "use strict";
 /* Recipes add-on. Data (tome.data, one object):
    { v, recipes: [{ id, title, servings, time, tags, fav, photo, ings: [{ id, text }], steps: [{ id, text, use }], note,
-     log: [{ id, date, stars, note }], off: [ingredient ids switched off], got: [ticked ingredient ids], created, updated }],
+     log: [{ id, date, stars, note }], off: [ingredient ids switched off], got: [ticked ingredient ids], created, updated,
+     nutrition (1.5, only when set): { cal, protein, carbs, fat, fiber, sugar, sodium, satFat } for one serving }],
      grocery: { items: [{ rid, factor }], extra: [{ id, text, done }], done: { key: true } },
      prefs: { round, units: "us" | "metric", sort }, ui: { sel, view, filter, scale: { rid: factor } }, draft }
    Ingredient lines are kept as typed and read each time they're shown ("1 1/2 cups flour, sifted"). */
@@ -303,6 +326,17 @@ function dayText(s) {
   const opt = { month: "short", day: "numeric" };
   if (y !== now.getFullYear()) opt.year = "numeric";
   return dt.toLocaleDateString(undefined, opt);
+}
+/* 1.5 (Thomas, 2026-12-01): nutrition for one serving. [key, label, unit, label in the block Nutrition imports] */
+const NUT = [["cal", "Calories", "", "CALORIES"], ["protein", "Protein", "g", "PROTEIN"], ["carbs", "Carbs", "g", "CARBS"], ["fat", "Fat", "g", "FAT"],
+  ["fiber", "Fiber", "g", "FIBER"], ["sugar", "Sugar", "g", "SUGAR"], ["sodium", "Sodium", "mg", "SODIUM"], ["satFat", "Saturated fat", "g", "SAT FAT"]];
+const nutNum = v => { const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.trim().replace(",", ".")) : NaN; return isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null; };
+/* Only the numbers that are set; null when none are. */
+function cleanNut(n) {
+  n = obj(n);
+  const o = {};
+  NUT.forEach(([k]) => { const v = nutNum(n[k]); if (v != null) o[k] = v; });
+  return Object.keys(o).length ? o : null;
 }
 const ICON = {
   star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" stroke-linejoin="round"/></svg>',
@@ -330,6 +364,7 @@ function cleanRecipe(r) {
     log: arr(r.log).filter(x => x && x.id).map(x => ({ id: str(x.id), date: /^\d{4}-\d\d-\d\d$/.test(x.date) ? x.date : todayStr(), stars: clamp(Number(x.stars) || 0, 0, 5), note: str(x.note) })),
     off: arr(r.off).map(String), got: arr(r.got).map(String),
     created: Number(r.created) || Date.now(), updated: Number(r.updated) || Date.now(),
+    ...(cleanNut(r.nutrition) ? { nutrition: cleanNut(r.nutrition) } : {}),
   };
 }
 function clean(v) {
@@ -583,13 +618,42 @@ function termRe(map) {
   const list = [...map.keys()].sort((a, b) => b.length - a.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
   return new RegExp("\\b(" + list.join("|") + ")\\b", "gi");
 }
-/* Ingredient ids each step uses: matched from the step's words, unless set by hand (step.use). */
+/* 1.5 (Thomas, 2026-11-24): an ingredient word right before one of these words names a container, not the ingredient
+   ("freeze in yogurt containers"). "Everything", "the rest" and "remaining ingredients" mean every ingredient not used
+   in an earlier step; "everything but (or except) the chicken" leaves the chicken out. The phone has the same rules
+   (RecipeCore.kt). */
+const CONTAINER_RE = /^\s+(containers?|jars?|bowls?|dish(?:es)?|pans?|tubs?|bags?)\b/i;
+const ALL_RE = /\b(everything|the rest|(?:the )?remaining ingredients)\b/i;
+const BUT_RE = /^\s*(?:but|except(?:\s+for)?)\s+([^.;!?]*)/i;
+const CLAUSE_END = /\s(?:in|into|on|onto|over|until|then|to|with|for)\s/i;
+function matchIds(text, map, re) {
+  const ids = [];
+  if (re) for (const m of text.matchAll(re)) {
+    if (CONTAINER_RE.test(text.slice(m.index + m[0].length))) continue;
+    const id = map.get(m[1].toLowerCase().replace(/\s+/g, " "));
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+/* Ingredient ids each step uses: matched from the step's words, unless set by hand (step.use). 1.5: an ingredient
+   shows only at the first step that uses it (a hand-picked step keeps what was picked). */
 function stepUses(r) {
-  const map = termMap(r), re = termRe(map);
+  const map = termMap(r), re = termRe(map), used = new Set();
+  const all = r.ings.filter(i => { const p = parseIng(i.text); return p && !p.head; }).map(i => i.id);
   return r.steps.map(st => {
-    if (st.use) return st.use.filter(id => r.ings.some(i => i.id === id));
-    const ids = [];
-    if (re) for (const m of st.text.matchAll(re)) { const id = map.get(m[1].toLowerCase().replace(/\s+/g, " ")); if (id && !ids.includes(id)) ids.push(id); }
+    let ids;
+    if (st.use) ids = st.use.filter(id => r.ings.some(i => i.id === id));
+    else {
+      ids = matchIds(st.text, map, re);
+      const m = ALL_RE.exec(st.text);
+      if (m) {
+        const b = BUT_RE.exec(st.text.slice(m.index + m[0].length));
+        const skip = b ? matchIds(b[1].split(CLAUSE_END)[0], map, re) : [];
+        ids = all.filter(id => !skip.includes(id) && (!used.has(id) || ids.includes(id)));
+      }
+      ids = ids.filter(id => !used.has(id));
+    }
+    ids.forEach(id => used.add(id));
     return ids;
   });
 }
@@ -608,7 +672,8 @@ function stepHtml(r, st, f) {
   const words = seg => {
     const e = esc(seg);
     if (!re) return e;
-    return e.replace(re, (w) => {
+    return e.replace(re, (w, g, off, whole) => {
+      if (CONTAINER_RE.test(whole.slice(off + w.length))) return w;
       const id = map.get(w.toLowerCase().replace(/\s+/g, " "));
       const ing = r.ings.find(i => i.id === id), p = ing && parseIng(ing.text);
       return p ? '<span class="ref" title="' + esc(ingText(p, f)) + '">' + w + "</span>" : w;
@@ -628,6 +693,21 @@ function stepHtml(r, st, f) {
 const H_ING = /^(ingredients?|what you('|’)?ll need|you('|’)?ll need|you will need|shopping list)\s*:?$/i;
 const H_STEP = /^(directions?|instructions?|method|steps?|preparation|how to make( it)?|procedure)\s*:?$/i;
 const H_NOTE = /^(notes?|tips?|cook('|’)?s notes?|recipe notes?)\s*:?$/i;
+/* 1.5: "Nutrition per serving" (any words after it, no numbers), then one "Calories: 420" line per number. */
+const H_NUT = /^nutrition\b[a-z ,()]*:?$/i;
+const NUT_WORDS = [["cal", /^(calories|kcal|cal|energy)$/], ["protein", /^protein$/], ["carbs", /^(carbs?|carbohydrates?|total carbs?|total carbohydrates?)$/],
+  ["fat", /^(fat|total fat)$/], ["fiber", /^(fib(er|re)|dietary fib(er|re))$/], ["sugar", /^(sugars?|total sugars?)$/], ["sodium", /^sodium$/],
+  ["satFat", /^(sat\.? fat|saturated fat|saturated)$/]];
+const NUT_LINE = /^(?:[-*•]\s*)?([a-z][a-z .]*?)\s*[:=-]?\s*(\d+(?:[.,]\d+)?)\s*(kcal|cal|calories|g|grams?|mg|milligrams?)?\.?$/i;
+function nutLine(l) {
+  const m = NUT_LINE.exec(l);
+  if (!m) return null;
+  const w = m[1].toLowerCase().replace(/\s+/g, " ").trim(), hit = NUT_WORDS.find(([, re]) => re.test(w));
+  if (!hit) return null;
+  let v = Number(m[2].replace(",", "."));
+  if (hit[0] === "sodium" && m[3] && /^g/i.test(m[3])) v *= 1000;
+  return [hit[0], Math.round(v * 10) / 10];
+}
 const JUNK = /^(print|pin|save|share|jump to|advertisement|rate this|\d+ (reviews?|ratings?)|cook mode|prevent your screen|us customary|metric$|(\d+(\.\d+)?x\s*)+$)/i;
 const ingLike = l => { const p = parseIng(l); return !!p && !p.head && p.qty != null && l.length < 90; };
 const stepLike = l => /^(step\s*)?\d+[.)]\s+\S/i.test(l) || (l.length > 55 && /[.!]$/.test(l)) || l.length > 90;
@@ -640,7 +720,7 @@ function looksLikeRecipe(text) {
 }
 function parseRecipeText(text) {
   const lines = String(text).replace(/\r/g, "").split("\n").map(l => l.replace(/\t/g, " ").replace(/\s+/g, " ").trim()).filter(l => l && !JUNK.test(l));
-  const out = { title: "", servings: null, time: "", tags: [], ings: [], steps: [], note: "" };
+  const out = { title: "", servings: null, time: "", tags: [], ings: [], steps: [], note: "", nutrition: null };
   const metaOne = (l, combo) => {
     if (combo && /^\d.*\b(min|mins|minutes|hr|hrs|hours?)\b/i.test(l)) { out.time = l; return true; }
     let m = l.match(/^(?:serves|servings?|yield|yields|makes)\s*:?\s*(\d+(?:\.\d+)?)/i) || l.match(/^(\d+)\s+servings?$/i);
@@ -665,6 +745,8 @@ function parseRecipeText(text) {
     if (H_ING.test(l)) { sec = "ing"; continue; }
     if (H_STEP.test(l)) { sec = "step"; continue; }
     if (H_NOTE.test(l)) { sec = "note"; continue; }
+    if (H_NUT.test(l)) { sec = "nut"; continue; }
+    if (sec === "nut") { const n = nutLine(l); if (n) { (out.nutrition = out.nutrition || {})[n[0]] = n[1]; continue; } sec = "note"; }
     if (sec === "pre") { if (!meta(l)) pre.push(l); continue; }
     if (sec === "ing") { if (!meta(l)) out.ings.push(cleanIng(l)); continue; }
     if (sec === "step") { const s = cleanStep(l); if (s && !/^\d+$/.test(s)) out.steps.push(s); continue; }
@@ -705,6 +787,7 @@ function recipeText(r) {
   });
   lines.push("", "Directions");
   r.steps.forEach((s, i) => lines.push((i + 1) + ". " + s.text));
+  if (r.nutrition) { lines.push("", "Nutrition per serving"); NUT.forEach(([k, l, u]) => { if (r.nutrition[k] != null) lines.push(l + ": " + r.nutrition[k] + (u ? " " + u : "")); }); }
   if (r.note.trim()) lines.push("", "Notes", r.note.trim());
   return lines.join("\n");
 }
@@ -819,11 +902,13 @@ function pickPill(p) {
   save(); renderSide();
 }
 if (BAR) tome.bar.onPick(pickPill);
-function askText(title, value, okLabel, done) {
+function askText(title, value, okLabel, done, o = {}) {
   document.querySelector(".rb-ask")?.remove();
   const wrap = h("div", "rb-ask");
   const f = h("form");
-  const inp = h("input"); inp.type = "text"; inp.value = value; inp.maxLength = 40;
+  const inp = h("input"); inp.type = "text"; inp.value = value; inp.maxLength = o.max || 40;
+  if (o.placeholder) inp.placeholder = o.placeholder;
+  if (o.decimal) inp.inputMode = "decimal";
   const ok = h("button", "primary", okLabel); ok.type = "submit";
   const no = h("button", null, "Cancel"); no.type = "button";
   const row = h("div", "row"); row.append(no, ok);
@@ -934,6 +1019,7 @@ function recipeMenu(r) {
     { label: r.fav ? "Remove from favorites" : "Add to favorites", action: () => { r.fav = !r.fav; save(); render(); } },
     { label: inList ? "Update in grocery list" : "Add to grocery list", action: () => addToGrocery(r) },
     { label: "Copy as text", action: () => { tome.copy(recipeText(r)); tome.toast("Recipe copied as text"); } },
+    { label: tome.send ? "Send to Nutrition" : "Copy for Nutrition", action: () => toNutrition(r) },
     { label: "Duplicate", action: () => duplicate(r) },
     "-",
     { label: "Delete recipe", danger: true, confirm: true, action: () => deleteRecipe(r) },
@@ -975,7 +1061,9 @@ function renderWelcome(main) {
   const a = h("button", "primary", "New recipe"); a.type = "button"; a.onclick = () => newRecipe();
   const b = h("button", "quiet", "Add a sample recipe"); b.type = "button"; b.onclick = addSample;
   row.append(a, b);
-  w.append(row, h("p", null, "Then scale it from any ingredient, cook it step by step with timers, and send it to your grocery list."));
+  const links = h("p", "welcome-links");
+  links.append(linkBtn("Instructions for AI", copyAiInstructions, "Copy instructions that tell an AI chat how to format a recipe to paste here"), document.createTextNode(" · "), linkBtn("Add from a web page...", askWebPage, "Paste a recipe page's address"));
+  w.append(row, links, h("p", null, "Then scale it from any ingredient, cook it step by step with timers, and send it to your grocery list."));
   p.append(w); main.append(p);
 }
 function openRecipe(id) { S.ui.sel = id; S.ui.view = "recipe"; save(); render(); const p = $("main").querySelector(".pane"); if (p) p.scrollTop = 0; }
@@ -997,6 +1085,15 @@ function renderRecipe(main, r) {
   if (a) { const s = h("span", "stars", "★".repeat(Math.round(a)) + "☆".repeat(5 - Math.round(a))); s.title = (Math.round(a * 10) / 10) + " from " + r.log.filter(x => x.stars).length + " ratings"; meta.append(s); }
   const lm = lastMade(r);
   if (lm) meta.append(h("span", null, "Last made " + dayText(lm)));
+  if (r.nutrition) {
+    const n = r.nutrition, bits = [];
+    if (n.cal != null) bits.push(n.cal + " cal");
+    [["protein", "protein"], ["carbs", "carbs"], ["fat", "fat"]].forEach(([k, w]) => { if (n[k] != null) bits.push(n[k] + " g " + w); });
+    const ns = h("span", "rv-nut", "Per serving: " + (bits.length ? bits.join(" · ") : "see details"));
+    ns.title = "Nutrition per serving\n" + NUT.filter(([k]) => n[k] != null).map(([k, l, u]) => l + ": " + n[k] + (u ? " " + u : "")).join("\n") + "\nDouble-click to change";
+    ns.ondblclick = () => editRecipe(r.id, "nutrition");
+    meta.append(ns);
+  }
   r.tags.forEach(t => { const c = h("span", "tome-chip", t); c.title = "Show recipes tagged " + t; c.onclick = () => { S.ui.filter = "tag:" + t.toLowerCase(); save(); renderSide(); }; meta.append(c); });
   tt.append(t1, meta);
   const acts = h("div", "rv-acts");
@@ -1084,6 +1181,8 @@ function renderRecipe(main, r) {
     li.oncontextmenu = e => tome.menu(e, [
       ...(am ? [{ label: "Scale from this amount...", action: () => scaleFrom(r, ing, p, amt) }] : []),
       ...(p.optional ? [{ label: off ? "Put it back in" : "Leave it out", action: () => o2(r, ing.id, off) }] : []),
+      { label: "Add to grocery list", action: () => addOneToGrocery(r, ing) },
+      "-",
       { label: "Clear all ticks", disabled: !r.got.length, action: () => { r.got = []; save(); render(); } },
       "-",
       { label: "Edit ingredients", action: () => editRecipe(r.id, "ings") },
@@ -1231,9 +1330,12 @@ function scaleFrom(r, ing, p, btn) {
 /* ---------- editor ---------- */
 function draftFrom(r) {
   return { rid: r ? r.id : null, title: r ? r.title : "", servings: r && r.servings ? String(r.servings) : "", time: r ? r.time : "", tags: r ? r.tags.join(", ") : "",
-    ings: r ? r.ings.map(i => i.text).join("\n") : "", steps: r ? r.steps.map(s => s.text).join("\n") : "", photo: r ? r.photo : "", note: "", at: Date.now() };
+    ings: r ? r.ings.map(i => i.text).join("\n") : "", steps: r ? r.steps.map(s => s.text).join("\n") : "", photo: r ? r.photo : "", note: "",
+    nutrition: nutDraft(r && r.nutrition), at: Date.now() };
 }
-const draftKey = d => JSON.stringify([d.title, d.servings, d.time, d.tags, d.ings, d.steps, d.photo, d.note]);
+/* 1.5: the editor keeps the nutrition numbers as typed ({ key: text }). */
+function nutDraft(n) { const o = {}; NUT.forEach(([k]) => { o[k] = n && n[k] != null ? String(n[k]) : ""; }); return o; }
+const draftKey = d => JSON.stringify([d.title, d.servings, d.time, d.tags, d.ings, d.steps, d.photo, d.note, d.nutrition || {}]);
 let edBase = "";
 function newRecipe(prefill) {
   if (S.ui.view === "edit" && S.draft) { flashEditor(); return; }
@@ -1272,7 +1374,25 @@ function renderEditor(focus) {
   const tgs = h("input", "tgs"); tgs.type = "text"; tgs.placeholder = "dinner, chicken"; tgs.value = d.tags; tgs.maxLength = 200;
   metaRow.append(lab("Serves", srv), lab("Time", tim), lab("Tags", tgs));
   const tagSugg = h("div", "sugg");
-  left.append(title, metaRow, tagSugg);
+  /* 1.5: nutrition for one serving, folded away until needed */
+  d.nutrition = Object.assign(nutDraft(null), d.nutrition || {});
+  const nut = h("details", "ed-nut");
+  const nutSum = h("summary");
+  const nutText = () => { const c = cleanNut(d.nutrition); return c ? NUT.filter(([k]) => c[k] != null).slice(0, 4).map(([k, l, u]) => c[k] + (u ? " " + u : "") + " " + (k === "cal" ? "cal" : l.toLowerCase())).join(" · ") : "none yet"; };
+  const nutInfo = h("span", "ed-nut-sum", nutText());
+  nutSum.append(document.createTextNode("Nutrition per serving"), nutInfo);
+  const nutRow = h("div", "ed-nut-row");
+  const nutInputs = {};
+  NUT.forEach(([k, l, u]) => {
+    const inp = h("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.value = d.nutrition[k]; inp.maxLength = 8; inp.placeholder = "-";
+    inp.setAttribute("aria-label", l + " per serving" + (u ? " (" + u + ")" : ""));
+    inp.addEventListener("input", () => { d.nutrition[k] = inp.value; save(); nutInfo.textContent = nutText(); });
+    nutInputs[k] = inp;
+    const lb = h("label", null, l + (u ? " (" + u + ")" : "")); lb.append(inp); nutRow.append(lb);
+  });
+  nut.append(nutSum, nutRow);
+  if (focus === "nutrition") nut.open = true;
+  left.append(title, metaRow, nut, tagSugg);
   const slot = h("div", "ph-slot"); slot.title = "Click to choose a photo, or paste or drop one anywhere here";
   const drawSlot = () => { const pic = photoOf(d); slot.classList.toggle("has", !!pic); slot.style.backgroundImage = pic ? "url(" + JSON.stringify(pic) + ")" : ""; slot.textContent = pic ? "" : d.photo ? "Picture still coming from your other devices" : "Add a photo: click, paste or drop"; };
   drawSlot();
@@ -1291,7 +1411,10 @@ function renderEditor(focus) {
   c2.append(h2, steps);
   cols.append(c1, c2);
   const foot = h("div", "ed-foot");
-  const hint = h("span", "ed-hint", "Tip: paste a whole recipe into any box and it fills everything in.");
+  const hint = h("span", "ed-hint", "Tip: paste a whole recipe into any box and it fills everything in. ");
+  /* 1.5 (Thomas, 2026-11-22): beside the paste tip */
+  hint.append(linkBtn("Instructions for AI", copyAiInstructions, "Copy instructions that tell an AI chat how to format a recipe for this box"), document.createTextNode(" · "),
+    linkBtn("Add from a web page...", askWebPage, "Paste a recipe page's address"));
   const cancel = h("button", "quiet", "Cancel"); cancel.type = "button"; cancel.title = "Esc";
   const ok = h("button", "primary", "Save"); ok.type = "submit"; ok.title = "Ctrl+Enter";
   foot.append(hint, cancel, ok);
@@ -1386,7 +1509,7 @@ function renderEditor(focus) {
   cancel.onclick = cancelEdit;
   ok.onclick = commitEdit;
   drawPv();
-  const fe = { title, ings, steps }[focus];
+  const fe = { title, ings, steps, nutrition: nutInputs.cal }[focus];
   if (fe) setTimeout(() => { fe.focus(); if (fe.tagName === "TEXTAREA") fe.setSelectionRange(fe.value.length, fe.value.length); }, 0);
 }
 function fillFrom(d, p) {
@@ -1397,6 +1520,7 @@ function fillFrom(d, p) {
   if (p.ings.length) d.ings = p.ings.join("\n");
   if (p.steps.length) d.steps = p.steps.join("\n");
   if (p.note) d.note = p.note;
+  if (p.nutrition) d.nutrition = nutDraft(p.nutrition);
 }
 function cancelEdit() {
   const d = S.draft;
@@ -1431,6 +1555,8 @@ function commitEdit() {
   r.ings = linesTo(d.ings, r.ings, false);
   r.steps = linesTo(d.steps, r.steps, true);
   r.photo = d.photo || "";
+  const nut = cleanNut(d.nutrition);
+  if (nut) r.nutrition = nut; else delete r.nutrition;
   if (d.note) r.note = (r.note ? r.note + "\n\n" : "") + d.note;
   r.off = r.off.filter(id => r.ings.some(i => i.id === id));
   r.got = r.got.filter(id => r.ings.some(i => i.id === id));
@@ -1444,23 +1570,11 @@ function commitEdit() {
 function takePhoto(file, after) {
   if (sizeMB() > 4.6) { tome.toast("Storage is nearly full: remove some photos first"); return; }
   const rd = new FileReader();
-  rd.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const max = 560, k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
-      const g = c.getContext("2d");
-      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(img, 0, 0, c.width, c.height);
-      let q = 0.78, url = c.toDataURL("image/jpeg", q);
-      while (url.length > 130000 && q > 0.35) { q -= 0.1; url = c.toDataURL("image/jpeg", q); }
-      if (!S.draft) return;
-      S.draft.photo = url; save(); after();
-    };
-    img.onerror = () => tome.toast("That picture can't be read");
-    img.src = rd.result;
-  };
+  rd.onload = () => shrinkPhoto(rd.result, url => {
+    if (!url) { tome.toast("That picture can't be read"); return; }
+    if (!S.draft) return;
+    S.draft.photo = url; save(); after();
+  });
   rd.readAsDataURL(file);
 }
 function lightbox(src) {
@@ -1508,6 +1622,32 @@ function addToGrocery(r) {
   if (it) it.factor = f; else S.grocery.items.push({ rid: r.id, factor: f });
   save(); render();
   tome.toast((it ? "Updated " + (r.title || "recipe") + " in" : "Added " + (r.title || "recipe") + " to") + " the grocery list" + (Math.abs(f - 1) > 1e-9 ? " (" + xText(f) + ")" : ""));
+}
+/* 1.5 (Thomas, 2026-11-24): one ingredient onto the grocery list as its own item, in its aisle. Not added twice: when
+   that item, or a recipe on the list that has it, is already there, say so. Small things (the Spices & baking aisle,
+   or a tsp, tbsp, pinch or dash amount) go on by name only. */
+/* The phone has the same two rules (RecipeCore.kt groceryHas, groceryItemText). */
+function groceryHasIn(name, extras, rows) {
+  const k = normName(name);
+  const ex = extras.find(t => { const q = parseIng(t); return normName(q && !q.head && q.name ? q.name : t) === k; });
+  if (ex != null) return { text: ex, from: null };
+  const row = rows.find(rw => normName(rw.name) === k);
+  return row ? { text: row.name, from: row.src.map(x => x.split(": ")[0]) } : null;
+}
+function groceryItemText(p, f) {
+  const small = aisleOf(p.name, p.unit) === "Spices & baking" || ["tsp", "tbsp", "pinch", "dash"].includes(p.unit);
+  const a = small ? null : amountOf(p, f);
+  return (a ? a.text + " " : "") + p.name;
+}
+function addOneToGrocery(r, ing) {
+  const p = parseIng(ing.text);
+  if (!p || p.head || !p.name) return;
+  const had = groceryHasIn(p.name, S.grocery.extra.map(x => x.text), groceryRows());
+  if (had) { tome.toast(p.name + " is already on the grocery list" + (had.from ? " (in " + had.from[0] + ")" : "")); return; }
+  const it = { id: uid(), text: groceryItemText(p, factorOf(r)), done: false };
+  S.grocery.extra.push(it);
+  save(); render();
+  tome.toast("Added " + it.text + " to the grocery list", { undo: () => { S.grocery.extra = S.grocery.extra.filter(x => x.id !== it.id); save(); render(); } });
 }
 function openGrocery() { if (S.ui.view === "edit" && S.draft) { flashEditor(); return; } S.ui.view = S.ui.view === "grocery" ? "recipe" : "grocery"; save(); render(); }
 function renderGrocery(main) {
@@ -1776,6 +1916,8 @@ function moreMenu() {
   return [
     { label: "New recipe", action: () => newRecipe() },
     { label: "Add a sample recipe", action: addSample },
+    { label: "Add from a web page...", action: askWebPage },
+    { label: "Copy instructions for AI", action: copyAiInstructions },
     "-",
     { label: "Export all recipes", disabled: !S.recipes.length, action: () => tome.download("recipes-" + todayStr() + ".json", JSON.stringify({ kind: "tome-recipes", v: VER, recipes: S.recipes }, null, 1), "application/json") },
     { label: "Import recipes...", action: () => $("importFile").click() },
@@ -1803,6 +1945,221 @@ $("importFile").onchange = async () => {
     tome.toast(added + " recipe" + (added === 1 ? "" : "s") + " added" + (upd ? ", " + upd + " updated" : ""));
   } catch (e) { tome.toast("That file doesn't hold recipes"); }
 };
+
+/* ---------- 1.5: Nutrition, instructions for AI, recipes from a web page ---------- */
+function linkBtn(text, fn, title) { const b = h("button", "linkish", text); b.type = "button"; if (title) b.title = title; b.onclick = e => { e.preventDefault(); fn(); }; return b; }
+/* The block the Nutrition add-on imports (Thomas, 2026-12-01): one serving, numbers only, no line before the numbers
+   other than FOOD and SERVING (Nutrition reads an unlabeled line there as the food's name). */
+function nutritionBlock(r) {
+  const n = r.nutrition || {};
+  return ["FOOD: " + (r.title || "Recipe"), "SERVING: 1 serving (1/" + nice(r.servings) + " of the recipe)"]
+    .concat(NUT.filter(([k]) => n[k] != null).map(([k, , , b]) => b + ": " + n[k])).join("\n");
+}
+async function toNutrition(r) {
+  r = byId(r.id) || r;
+  if (!r.nutrition) { tome.toast("Add the nutrition numbers first"); editRecipe(r.id, "nutrition"); return; }
+  if (!r.servings) {
+    askText("How many servings does " + (r.title || "this recipe") + " make?", "", "Next", v => {
+      const n = numVal(v);
+      if (!(n > 0)) { tome.toast("Type the number of servings, like 4"); return; }
+      const lr = byId(r.id);
+      if (!lr) return;
+      lr.servings = n; lr.updated = Date.now(); save(); render();
+      toNutrition(lr);
+    }, { placeholder: "4", decimal: true, max: 6 });
+    return;
+  }
+  const text = nutritionBlock(r);
+  if (tome.send) {
+    const res = await tome.send("nutrition", "food", { text, name: r.title });
+    if (res.ok) return;   // Tome opens Nutrition with it
+    if (res.reason === "declined") { tome.toast("Not sent to Nutrition"); return; }
+  }
+  tome.copy(text);
+  tome.toast("Copied: paste it in Nutrition");
+}
+
+/* Instructions for AI (Thomas, 2026-11-22): the paste format, never invent amounts, use my tags, one recipe per
+   page's recipe. 1.5: nutrition per serving, estimated by the chat (Thomas, 2026-12-01). The phone copies the same
+   text (RecipeCore.kt aiInstructions). */
+function aiInstructions(tags = allTags().map(t => t.t)) {
+  return [
+    "Format the recipe I give you (text, a photo or a web page) so I can paste it into my recipe book. Use exactly this layout, as plain text inside one code block:",
+    "",
+    "Recipe title",
+    "Serves 4 · 45 min",
+    "Tags: dinner, chicken",
+    "",
+    "Ingredients",
+    "- 2 cups flour",
+    "- 1 tsp salt",
+    "- (optional) 1/2 cup walnuts",
+    "",
+    "For the glaze:",
+    "- 1 cup powdered sugar",
+    "",
+    "Directions",
+    "1. First step.",
+    "2. Next step.",
+    "",
+    "Nutrition per serving",
+    "Calories: 420",
+    "Protein: 32 g",
+    "Carbs: 40 g",
+    "Fat: 12 g",
+    "Fiber: 5 g",
+    "Sugar: 6 g",
+    "Sodium: 800 mg",
+    "Saturated fat: 4 g",
+    "",
+    "Notes",
+    "Anything else worth keeping.",
+    "",
+    "Rules:",
+    "- Never invent amounts. Keep every amount, time and temperature exactly as the recipe gives it. If one is missing or unclear, leave it as it is and list it as a question after the code block.",
+    "- One ingredient per line, amount first. Put (optional) in front of optional ingredients. A line ending in a colon starts a group, like For the glaze:",
+    "- One step per line, numbered.",
+    tags.length ? "- Tags: use tags from my list where they fit: " + tags.join(", ") + ". Add a new one only when none fit." : "- Tags: one to three short ones, like dinner or baking.",
+    "- Nutrition per serving: your best estimate for one serving, a number after each label (grams, milligrams for sodium). Leave the section out if you can't estimate it.",
+    "- If there are several recipes, give each one its own code block.",
+    "- Leave out stories, ads and anything that isn't the recipe.",
+  ].join("\n");
+}
+function copyAiInstructions() {
+  tome.copy(aiInstructions());
+  tome.toast("Copied. Paste it into an AI chat with your recipe, then paste the answer here.");
+}
+
+/* Recipes from a web page (Thomas, 2026-11-22). Tome reads the page (tome.web, Tome 1.51+; add-ons can't reach
+   websites). Most recipe sites describe the recipe for search engines (schema.org Recipe in a JSON-LD script); pages
+   without one are read like a pasted recipe. Same rules as the phone's RecipeImport.kt. */
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", frac12: "½", frac14: "¼", frac34: "¾", deg: "°", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "-", hellip: "...", eacute: "é", egrave: "è", ntilde: "ñ", frasl: "⁄" };
+const decodeEnt = t => String(t).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, k) => {
+  if (/^#x/i.test(k)) { const n = parseInt(k.slice(2), 16); return isFinite(n) ? String.fromCodePoint(n) : m; }
+  if (k[0] === "#") { const n = parseInt(k.slice(1), 10); return isFinite(n) ? String.fromCodePoint(n) : m; }
+  return ENT[k.toLowerCase()] ?? m;
+});
+const cleanWeb = t => decodeEnt(decodeEnt(String(t).replace(/<[^>]+>/g, " "))).replace(/[ \t ]+/g, " ").trim();
+function webStrs(v) {
+  if (v == null) return [];
+  if (typeof v === "string") return [v];
+  if (typeof v === "number") return [String(v)];
+  if (Array.isArray(v)) return v.flatMap(webStrs);
+  if (typeof v === "object") return webStrs(v.name ?? v.text ?? v["@value"]);
+  return [];
+}
+const isRecipeLd = o => { const t = o && o["@type"]; return typeof t === "string" ? /^recipe$/i.test(t) || /\/Recipe$/.test(t) : Array.isArray(t) && t.some(x => typeof x === "string" && /^recipe$/i.test(x)); };
+function findRecipeLd(v, depth) {
+  if (depth > 6 || v == null) return null;
+  if (Array.isArray(v)) { for (const x of v) { const f = findRecipeLd(x, depth + 1); if (f) return f; } return null; }
+  if (typeof v === "object") {
+    if (isRecipeLd(v)) return v;
+    for (const k of ["@graph", "mainEntity", "itemListElement"]) { const f = findRecipeLd(v[k], depth + 1); if (f) return f; }
+  }
+  return null;
+}
+const durMin = iso => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/i.exec(String(iso || "").trim()); return m ? (Number(m[1]) || 0) * 1440 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0) : 0; };
+const minText = n => [Math.floor(n / 60) ? Math.floor(n / 60) + " hr" : "", n % 60 ? n % 60 + " min" : ""].filter(Boolean).join(" ");
+function imageLd(v) {
+  if (typeof v === "string") return /^http/.test(v) ? v : "";
+  if (Array.isArray(v)) { for (const x of v) { const i = imageLd(x); if (i) return i; } return ""; }
+  return v && typeof v === "object" ? imageLd(v.url || v.contentUrl) : "";
+}
+function fromLd(r, url) {
+  const yields = webStrs(r.recipeYield ?? r.yield);
+  const sv = yields.map(y => /(\d+(?:\.\d+)?)/.exec(y)).find(Boolean);
+  let time = minText(durMin(webStrs(r.totalTime)[0]));
+  if (!time) { const a = durMin(webStrs(r.prepTime)[0]) + durMin(webStrs(r.cookTime)[0]); if (a > 0) time = minText(a); }
+  const seen = new Set();
+  const tags = webStrs(r.recipeCategory).concat(webStrs(r.recipeCuisine)).flatMap(x => x.split(",")).map(cleanWeb)
+    .filter(t => t && t.length <= 24 && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, 4);
+  const steps = [];
+  const walk = v => {
+    if (typeof v === "string") cleanWeb(v).split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => steps.push(x));
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") {
+      const t = v["@type"], section = t === "HowToSection" || (Array.isArray(t) && t.includes("HowToSection"));
+      if (section || v.itemListElement != null) walk(v.itemListElement); else walk(v.text ?? v.name);
+    }
+  };
+  walk(r.recipeInstructions);
+  return { title: cleanWeb(webStrs(r.name)[0] || ""), servings: sv ? Number(sv[1]) : null, time, tags,
+    ings: webStrs(r.recipeIngredient ?? r.ingredients).map(cleanWeb).filter(Boolean), steps, note: "Source: " + url, image: imageLd(r.image), nutrition: null };
+}
+function textOfHtml(html) {
+  let t = String(html).replace(/<(script|style|noscript|svg|head)[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  t = t.replace(/<(br|\/p|\/li|\/h[1-6]|\/div|\/tr)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ");
+  return decodeEnt(t).split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}
+/* A web page's recipe: { title, servings, time, tags, ings, steps, note, image, nutrition }, or null. text: the page's
+   own text when Tome read the open page (right-click), else it's taken from the HTML. */
+function fromHtml(html, url, text, pageTitle) {
+  for (const m of String(html || "").matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data = null;
+    try { data = JSON.parse(m[1].trim()); } catch (e) { continue; }
+    const r = findRecipeLd(data, 0);
+    if (r) { const f = fromLd(r, url); if (f.ings.length || f.steps.length) return f; }
+  }
+  const t = text || textOfHtml(html);
+  if (!looksLikeRecipe(t)) return null;
+  const p = parseRecipeText(t);
+  if (!p.ings.length) return null;
+  return { ...p, title: p.title || cleanWeb(pageTitle || ""), note: [p.note, "Source: " + url].filter(x => x && x.trim()).join("\n"), image: "" };
+}
+/* Shrink a picture (a data: address) like a chosen photo: about 560 px, under about 100 KB. */
+function shrinkPhoto(src, done) {
+  const img = new Image();
+  img.onload = () => {
+    const max = 560, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.78, url = c.toDataURL("image/jpeg", q);
+    while (url.length > 130000 && q > 0.35) { q -= 0.1; url = c.toDataURL("image/jpeg", q); }
+    done(url);
+  };
+  img.onerror = () => done("");
+  img.src = src;
+}
+/* Fill the editor from a page's recipe: a new recipe, or the one being typed when it's still empty. */
+function fillFromWeb(f, ask) {
+  const d0 = S.ui.view === "edit" && S.draft ? S.draft : null;
+  if (d0 && (d0.title.trim() || d0.ings.trim())) { flashEditor(); return; }
+  const d = d0 || draftFrom(null);
+  fillFrom(d, f);
+  if (d0) { save(); renderEditor(null); tome.toast("Recipe filled in from the page. Check it, then Save."); }
+  else newRecipe(d);
+  if (f.image && tome.web && sizeMB() < 4.6) {
+    tome.web.image(f.image, { ask }).then(src => { if (src) shrinkPhoto(src, url => { if (url && S.draft && !S.draft.photo) { S.draft.photo = url; save(); renderEditor(null); } }); }).catch(() => {});
+  }
+}
+async function fromWebPage(url) {
+  if (!tome.web) { tome.toast("Update Tome to add recipes from a web page. For now, copy the recipe's text and paste it here."); return; }
+  if (S.ui.view === "edit" && S.draft && (S.draft.title.trim() || S.draft.ings.trim())) { flashEditor(); return; }
+  tome.toast("Reading the page...");
+  let pg;
+  try { pg = await tome.web.page(url); }
+  catch (e) { tome.toast(e.message + " You can also open the page, right-click it and choose Add to Recipes."); return; }
+  const f = fromHtml(pg.html, pg.url, "", (/<title[^>]*>([^<]{1,200})<\/title>/i.exec(pg.html) || [])[1]);
+  if (!f) { tome.toast("No recipe found on that page. Copy the recipe's text and paste it here instead."); return; }
+  fillFromWeb(f, true);
+}
+function askWebPage() {
+  askText("Add from a web page", "", "Add", v => { const u = v.trim(); if (!/^https?:\/\/\S+$/i.test(u)) { tome.toast("Paste the page's whole address, starting with https://"); return; } fromWebPage(u); },
+    { placeholder: "https://...", max: 2000 });
+}
+const isUrl = t => /^https?:\/\/\S+$/i.test(String(t).trim());
+/* Right-click a recipe page, Add to Recipes (Tome 1.51+): Tome read the open page and hands it over. */
+if (tome.onReceive) tome.onReceive(m => {
+  if (m.kind !== "web-page" || !m.value) return;
+  const v = m.value, f = fromHtml(v.html, v.url, v.text, v.title);
+  if (!f) { tome.toast("No recipe found on that page. Copy the recipe's text and paste it here instead."); return; }
+  if (!f.image && v.image) f.image = v.image;
+  if (cook) endCook();
+  fillFromWeb(f, false);
+});
 
 /* ---------- keys, paste and wiring ---------- */
 const typing = () => { const a = document.activeElement; return a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
@@ -1843,6 +2200,7 @@ document.addEventListener("paste", e => {
   const text = e.clipboardData.getData("text/plain");
   if (!text.trim()) return;
   e.preventDefault();
+  if (isUrl(text)) { fromWebPage(text.trim()); return; }
   if (looksLikeRecipe(text)) { const p = parseRecipeText(text), d = {}; fillFrom(Object.assign(d, draftFrom(null)), p); newRecipe(d); }
   else tome.toast("That doesn't look like a whole recipe. Click + New to type one in.");
 });
@@ -1876,11 +2234,13 @@ const ABOUT = `# Recipes
 A Tome add-on (id \`recipes\`, single HTML file kept in the Tome repo's addons folder, about 120 KB). A recipe book with scaling, unit conversion, a grocery list grouped by aisle, a cook mode with timers, ratings and a cook log, and tag pills in Tome's bar.
 
 - Side panel: the recipe list with search and sort; tags, All and Favorites are pills in Tome's bar (tome.bar, Tome 1.31+), right-click a tag to rename or remove it.
-- Recipe view: servings and units, ingredients (tick off, right-click), steps, notes, cook log; right-click almost anything for more. Pasting a recipe's text or a web page's address fills a new one.
+- Recipe view: servings and units, a per-serving nutrition line, ingredients (tick off; right-click to add one to the grocery list), steps, notes, cook log; right-click almost anything for more. Pasting a recipe's text or a web page's address fills a new one (Tome reads pages with tome.web, 1.51+; right-click a recipe page, Add to Recipes, arrives through tome.onReceive as kind "web-page").
+- Steps: each step lists the ingredients it uses (stepUses): matched from its words, "everything" / "the rest" / "remaining ingredients" mean all not used earlier, "but" / "except" leave some out, a word before container, jar, bowl, dish, pan, tub or bag doesn't count, and an ingredient shows only at its first step. Right-click a step to pick by hand (step.use).
+- Send to Nutrition (recipe menu): hands the FOOD: block for one serving to the Nutrition add-on with tome.send (Tome 1.51+), else copies it.
 - More menu (the dots at the top of the list): new recipe, sample recipe, export and import, storage used, Make changes to this add-on.
 - The book syncs between the person's PCs and phone through Tome's sync (Tome's js/sync-recipes.js, and the phone's RecipeCore.kt, which must follow the same rules: units, scaling, aisles). Changes to those rules have to be made in all three places, so say so when a change touches them.
 
-Saved data (tome.data), \`v: 1\`: \`{ v, recipes: [{ id, title, servings, time, tags[], fav, photo, ings: [{ id, text }], steps: [{ id, text, use }], note, log: [{ id, date, stars, note }], off[], got[], created, updated }], grocery: { items, extra, done }, prefs: { round, units, sort }, ui: { ... }, draft }\`. Never rename or remove these fields: the phone app reads them too.`;
+Saved data (tome.data), \`v: 1\`: \`{ v, recipes: [{ id, title, servings, time, tags[], fav, photo, ings: [{ id, text }], steps: [{ id, text, use }], note, log: [{ id, date, stars, note }], off[], got[], created, updated, nutrition? { cal, protein, carbs, fat, fiber, sugar, sodium, satFat } }], grocery: { items, extra, done }, prefs: { round, units, sort }, ui: { ... }, draft }\`. Never rename or remove these fields: the phone app reads them too.`;
 if (typeof tome.about === "function") tome.about(ABOUT);
 async function makeChanges() {
   if (typeof tome.aiPack === "function") { tome.copy(await tome.aiPack()); tome.toast("Copied. Paste it into a new AI chat and say what to change."); }
